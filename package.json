@@ -18,7 +18,8 @@
     "validate:content": "npm run build:shared && npm --workspace=@feporag/content run validate",
     "qa": "node tools/qa/run-qa.mjs",
     "qa:balance": "node tools/qa/balance-report.mjs",
-    "qa:hygiene": "node tools/qa/check-hygiene.mjs"
+    "qa:hygiene": "node tools/qa/check-hygiene.mjs",
+    "qa:jev": "node tools/qa/jev-review.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",

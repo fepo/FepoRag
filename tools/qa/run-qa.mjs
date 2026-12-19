@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { formatHygieneReport, runHygieneCheck } from './check-hygiene.mjs';
 import { runBalanceReport } from './balance-report.mjs';
+import { formatJevReview, runJevReview } from './jev-review.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -132,6 +133,7 @@ async function stepBuildWorkspaces(repoRoot) {
   const targets = [
     { pkg: '@feporag/shared', dir: path.join(repoRoot, 'packages', 'shared'), required: true },
     { pkg: '@feporag/game-core', dir: path.join(repoRoot, 'packages', 'game-core'), required: false },
+    { pkg: '@feporag/studio-jev', dir: path.join(repoRoot, 'packages', 'studio-jev'), required: false },
   ];
 
   let allOk = true;
@@ -392,20 +394,47 @@ async function stepBalanceSanity(repoRoot) {
   };
 }
 
+async function stepJevReview(repoRoot) {
+  const startedAt = Date.now();
+  const jevDist = path.join(repoRoot, 'packages', 'studio-jev', 'dist', 'src', 'index.js');
+  if (!fs.existsSync(jevDist)) {
+    return {
+      id: 'jev-review',
+      name: '7. Revisão Jev de Código & Sprint',
+      status: 'SKIP',
+      durationMs: Date.now() - startedAt,
+      summary: '@feporag/studio-jev ainda não compilado — ignorado',
+      output: '',
+    };
+  }
+  const report = await runJevReview(repoRoot);
+  const durationMs = Date.now() - startedAt;
+  return {
+    id: 'jev-review',
+    name: '7. Revisão Jev de Código & Sprint (Aegis + Cronos)',
+    status: report.ok ? 'PASS' : 'FAIL',
+    durationMs,
+    summary: `verdict=${report.codeReview.verdict} · saúde sprint ${report.sprintReview.healthScore}/3 · ${report.sprintReview.identityCandidates.length} candidata(s) IDENTITY.md`,
+    output: formatJevReview(report),
+  };
+}
+
 function parseCliArgs(argv) {
   let jsonOutput = false;
   let noColor = Boolean(process.env.NO_COLOR) || !process.stdout.isTTY;
   let skipBalance = false;
+  let skipJev = false;
   for (const arg of argv) {
     if (arg === '--json') jsonOutput = true;
     else if (arg === '--no-color') noColor = true;
     else if (arg === '--skip-balance') skipBalance = true;
+    else if (arg === '--skip-jev') skipJev = true;
   }
-  return { jsonOutput, noColor, skipBalance };
+  return { jsonOutput, noColor, skipBalance, skipJev };
 }
 
 async function main() {
-  const { jsonOutput, noColor, skipBalance } = parseCliArgs(process.argv.slice(2));
+  const { jsonOutput, noColor, skipBalance, skipJev } = parseCliArgs(process.argv.slice(2));
   const c = createColors(!noColor && !jsonOutput);
   const startedAt = Date.now();
 
@@ -425,6 +454,7 @@ async function main() {
     stepGameCoreTests,
     stepHygieneAudit,
     ...(skipBalance ? [] : [stepBalanceSanity]),
+    ...(skipJev ? [] : [stepJevReview]),
   ];
 
   for (const fn of pipeline) {
@@ -440,7 +470,13 @@ async function main() {
             : c.red('[FAIL]');
       console.log(`${badge} ${c.bold(res.name)} ${c.dim(`(${res.durationMs}ms)`)}`);
       console.log(`       ${res.summary}`);
-      if (res.output && (res.status === 'FAIL' || res.id === 'hygiene-audit' || res.id === 'balance-sanity')) {
+      if (
+        res.output &&
+        (res.status === 'FAIL' ||
+          res.id === 'hygiene-audit' ||
+          res.id === 'balance-sanity' ||
+          res.id === 'jev-review')
+      ) {
         console.log(indentBlock(res.output, 7));
       }
     }

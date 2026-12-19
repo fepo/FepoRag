@@ -3,12 +3,17 @@ import path from 'node:path';
 import {
   StudioStore,
   type DepartmentId,
+  type DepartmentStatus,
   type InboxItem,
+  type ProofState,
   type ShowcaseItem,
+  type TaskStatus,
 } from '../../../packages/studio-core/dist/src/index.js';
 import {
   JevClient,
   classifyDirectorMessage,
+  evaluateProgressWorthReporting,
+  type ProgressChangeEvent,
   type StudioDepartmentId,
 } from '../../../packages/studio-jev/dist/src/index.js';
 import { RedLightGuard } from './red-light-guard.js';
@@ -25,6 +30,14 @@ interface PersistedBotState {
   lastUpdateId: number;
   notifiedInboxIds: string[];
   notifiedShowcaseIds: string[];
+  seededSnapshots: boolean;
+  taskSnapshots: Record<string, { status: TaskStatus; updatedAt?: string }>;
+  deptSnapshots: Record<
+    string,
+    { status: DepartmentStatus; activeTaskId?: string | null; proofState?: ProofState }
+  >;
+  pendingProgressEvents: ProgressChangeEvent[];
+  lastCtoReportAt: string | null;
   pendingReply: {
     kind: 'inbox' | 'showcase_changes';
     targetId: string;
@@ -46,8 +59,19 @@ const DEFAULT_STATE: PersistedBotState = {
   lastUpdateId: 0,
   notifiedInboxIds: [],
   notifiedShowcaseIds: [],
+  seededSnapshots: false,
+  taskSnapshots: {},
+  deptSnapshots: {},
+  pendingProgressEvents: [],
+  lastCtoReportAt: null,
   pendingReply: null,
 };
+
+function renderProgressBar(done: number, total: number, width = 8): string {
+  if (total <= 0) return '░'.repeat(width);
+  const filled = Math.min(width, Math.max(0, Math.round((done / total) * width)));
+  return '█'.repeat(filled) + '░'.repeat(width - filled);
+}
 
 function statusEmoji(status: string): string {
   switch (status) {
@@ -96,6 +120,13 @@ export class DirectorBotEngine {
         notifiedShowcaseIds: Array.isArray(parsed.notifiedShowcaseIds)
           ? parsed.notifiedShowcaseIds
           : [],
+        seededSnapshots: Boolean(parsed.seededSnapshots),
+        taskSnapshots: parsed.taskSnapshots ?? {},
+        deptSnapshots: parsed.deptSnapshots ?? {},
+        pendingProgressEvents: Array.isArray(parsed.pendingProgressEvents)
+          ? parsed.pendingProgressEvents
+          : [],
+        lastCtoReportAt: parsed.lastCtoReportAt ?? null,
         pendingReply: parsed.pendingReply ?? null,
       };
     } catch {
@@ -119,17 +150,26 @@ export class DirectorBotEngine {
   }
 
   /**
-   * Watches studio/inbox-director and studio/showcases and pushes inline-button cards for new open items.
+   * Watches studio/inbox-director, studio/showcases, and task/department progress.
+   * Pushes Inbox/Showcase cards immediately and sends Jev-filtered CTO progress reports when useful.
    */
-  async pollStudioNotifications(): Promise<{ inboxSent: number; showcasesSent: number }> {
+  async pollStudioNotifications(): Promise<{
+    inboxSent: number;
+    showcasesSent: number;
+    ctoReportSent: boolean;
+  }> {
     await this.init();
-    const [inbox, showcases] = await Promise.all([
+    const [inbox, showcases, orgChart, tasks] = await Promise.all([
       this.store.readInbox(),
       this.store.readShowcases(),
+      this.store.readOrgChart(),
+      this.store.readTasks(),
     ]);
 
     let inboxSent = 0;
     let showcasesSent = 0;
+    let ctoReportSent = false;
+    let stateDirty = false;
     const seenInbox = new Set(this.state.notifiedInboxIds);
     const seenShowcases = new Set(this.state.notifiedShowcaseIds);
 
@@ -138,6 +178,7 @@ export class DirectorBotEngine {
       await this.sendInboxCard(item);
       seenInbox.add(item.id);
       inboxSent += 1;
+      stateDirty = true;
     }
 
     for (const shw of showcases) {
@@ -145,15 +186,259 @@ export class DirectorBotEngine {
       await this.sendShowcaseCard(shw);
       seenShowcases.add(shw.id);
       showcasesSent += 1;
+      stateDirty = true;
     }
 
-    if (inboxSent > 0 || showcasesSent > 0) {
+    // Probe live activity for active/working departments to track stalls and progress
+    const liveEntries = await Promise.all(
+      orgChart.departments.map(async (d) => [d.id, await this.store.probeLiveActivity(d)] as const),
+    );
+    const liveById = new Map(liveEntries);
+
+    if (!this.state.seededSnapshots) {
+      for (const t of tasks) {
+        this.state.taskSnapshots[t.id] = { status: t.status, updatedAt: t.updatedAt };
+      }
+      for (const d of orgChart.departments) {
+        this.state.deptSnapshots[d.id] = {
+          status: d.status,
+          activeTaskId: d.activeTaskId ?? null,
+          proofState: liveById.get(d.id)?.proofState ?? 'idle',
+        };
+      }
+      this.state.seededSnapshots = true;
+      stateDirty = true;
+    } else {
+      const newEvents: ProgressChangeEvent[] = [];
+
+      for (const t of tasks) {
+        const prev = this.state.taskSnapshots[t.id];
+        if (!prev) {
+          if (t.status === 'in_progress') {
+            newEvents.push({
+              kind: 'task_started',
+              departmentId: t.departmentId,
+              taskId: t.id,
+              title: t.title,
+            });
+          } else if (t.status === 'review') {
+            newEvents.push({
+              kind: 'task_review',
+              departmentId: t.departmentId,
+              taskId: t.id,
+              title: t.title,
+            });
+          } else if (t.status === 'done') {
+            newEvents.push({
+              kind: 'task_done',
+              departmentId: t.departmentId,
+              taskId: t.id,
+              title: t.title,
+            });
+          }
+          this.state.taskSnapshots[t.id] = { status: t.status, updatedAt: t.updatedAt };
+          stateDirty = true;
+        } else if (prev.status !== t.status) {
+          if (t.status === 'in_progress') {
+            newEvents.push({
+              kind: 'task_started',
+              departmentId: t.departmentId,
+              taskId: t.id,
+              title: t.title,
+              detail: `${prev.status} → in_progress`,
+            });
+          } else if (t.status === 'review') {
+            newEvents.push({
+              kind: 'task_review',
+              departmentId: t.departmentId,
+              taskId: t.id,
+              title: t.title,
+              detail: 'Pronta para revisão/QA',
+            });
+          } else if (t.status === 'done') {
+            newEvents.push({
+              kind: 'task_done',
+              departmentId: t.departmentId,
+              taskId: t.id,
+              title: t.title,
+              detail: 'Concluída!',
+            });
+          }
+          this.state.taskSnapshots[t.id] = { status: t.status, updatedAt: t.updatedAt };
+          stateDirty = true;
+        }
+      }
+
+      for (const d of orgChart.departments) {
+        const live = liveById.get(d.id)!;
+        const prev = this.state.deptSnapshots[d.id];
+        if (
+          d.status === 'working' &&
+          live.proofState === 'stalled_warning' &&
+          prev?.proofState !== 'stalled_warning'
+        ) {
+          newEvents.push({
+            kind: 'department_stalled',
+            departmentId: d.id,
+            taskId: d.activeTaskId ?? undefined,
+            title: `${d.agentName} sem atividade recente`,
+            detail: live.lastActionSnippet ?? 'Verificar conversa',
+          });
+        }
+        if (
+          !prev ||
+          prev.status !== d.status ||
+          prev.activeTaskId !== (d.activeTaskId ?? null) ||
+          prev.proofState !== live.proofState
+        ) {
+          this.state.deptSnapshots[d.id] = {
+            status: d.status,
+            activeTaskId: d.activeTaskId ?? null,
+            proofState: live.proofState,
+          };
+          stateDirty = true;
+        }
+      }
+
+      if (newEvents.length > 0) {
+        this.state.pendingProgressEvents.push(...newEvents);
+        // Keep buffer bounded
+        if (this.state.pendingProgressEvents.length > 30) {
+          this.state.pendingProgressEvents = this.state.pendingProgressEvents.slice(-30);
+        }
+        stateDirty = true;
+      }
+
+      if (this.state.pendingProgressEvents.length > 0) {
+        const minutesSinceLast = this.state.lastCtoReportAt
+          ? (Date.now() - Date.parse(this.state.lastCtoReportAt)) / 60000
+          : 999;
+        const completedOrReview = tasks.filter(
+          (t) => t.status === 'review' || t.status === 'done',
+        ).length;
+        const activeCount = orgChart.departments.filter((d) => d.status === 'working').length;
+
+        const gate = await evaluateProgressWorthReporting(this.jev, {
+          milestone: orgChart.currentMilestone,
+          events: this.state.pendingProgressEvents,
+          minutesSinceLastReport: Number.isFinite(minutesSinceLast) ? minutesSinceLast : 999,
+          activeDepartmentsCount: activeCount,
+          completedOrReviewTasksCount: completedOrReview,
+          totalTasksCount: tasks.length,
+        });
+
+        if (gate.shouldReport) {
+          const reportText = await this.buildCtoReportText(
+            this.state.pendingProgressEvents,
+            gate.reason,
+          );
+          await this.telegram.sendMessage(this.directorId, reportText, [
+            [
+              { text: '📊 Atualizar /cto', callback_data: 'act:cto' },
+              { text: '🚀 Acionar Cronos', callback_data: 'act:go' },
+            ],
+          ]);
+          this.state.pendingProgressEvents = [];
+          this.state.lastCtoReportAt = new Date().toISOString();
+          ctoReportSent = true;
+          stateDirty = true;
+        }
+      }
+    }
+
+    if (stateDirty) {
       this.state.notifiedInboxIds = [...seenInbox].slice(-200);
       this.state.notifiedShowcaseIds = [...seenShowcases].slice(-200);
       await this.saveState();
     }
 
-    return { inboxSent, showcasesSent };
+    return { inboxSent, showcasesSent, ctoReportSent };
+  }
+
+  async buildCtoReportText(
+    highlights: ProgressChangeEvent[] = [],
+    gateReason?: string,
+  ): Promise<string> {
+    const [orgChart, tasks, inbox, showcases, queue, audit] = await Promise.all([
+      this.store.readOrgChart(),
+      this.store.readTasks(),
+      this.store.readInbox(),
+      this.store.readShowcases(),
+      this.store.readDispatchQueue(),
+      this.store.auditBacklog(),
+    ]);
+
+    const taskById = new Map(tasks.map((t) => [t.id, t]));
+    const doneOrReview = tasks.filter((t) => t.status === 'review' || t.status === 'done').length;
+    const bar = renderProgressBar(doneOrReview, tasks.length);
+
+    const lines: string[] = [
+      `📊 RELATÓRIO DO CTO — ${orgChart.currentMilestone}`,
+      `Progresso: [${bar}] ${doneOrReview}/${tasks.length} em revisão/concluídas · ${queue.paused ? '⏸️ PAUSADO' : '▶️ ATIVO'}`,
+    ];
+
+    if (highlights.length > 0) {
+      lines.push('', '🔥 Novidades agora:');
+      for (const ev of highlights.slice(-6)) {
+        const badge =
+          ev.kind === 'task_done'
+            ? '🏁'
+            : ev.kind === 'task_review'
+              ? '✅'
+              : ev.kind === 'department_stalled'
+                ? '⚠️'
+                : '▶️';
+        lines.push(
+          `• ${badge} ${ev.taskId ? `[${ev.taskId}] ` : ''}${ev.title} (${ev.departmentId})${ev.detail ? ` — ${ev.detail}` : ''}`,
+        );
+      }
+    }
+
+    const workingDepts = orgChart.departments.filter((d) => d.status === 'working');
+    lines.push('', `🛠️ Em execução agora (${workingDepts.length}):`);
+    if (workingDepts.length === 0) {
+      lines.push('• Nenhum departamento codando no momento.');
+    } else {
+      for (const d of workingDepts) {
+        const live = await this.store.probeLiveActivity(d);
+        const task = d.activeTaskId ? taskById.get(d.activeTaskId) : null;
+        const freshFile = live.recentFiles[0]?.relativePath;
+        const proofLabel =
+          live.proofState === 'verified_active'
+            ? 'ativo agora'
+            : live.proofState === 'recent'
+              ? 'recente'
+              : live.proofState === 'stalled_warning'
+                ? '⚠️ sem sinal'
+                : 'ocioso';
+        const extra = freshFile ? ` · último arquivo: ${freshFile}` : '';
+        lines.push(
+          `• ${d.emoji} ${d.agentName} (${d.id}): ${task ? `${task.id} — ${task.title}` : d.activeTaskId ?? d.mission.slice(0, 60)} [${proofLabel}]${extra}`,
+        );
+      }
+    }
+
+    const reviewTasks = tasks.filter((t) => t.status === 'review');
+    if (reviewTasks.length > 0) {
+      lines.push(
+        '',
+        `🔎 Prontas em revisão (${reviewTasks.length}): ${reviewTasks.map((t) => `${t.id} (${t.departmentId})`).join(', ')}`,
+      );
+    }
+
+    const openInbox = inbox.filter((i) => i.status === 'open').length;
+    const pendingShowcases = showcases.filter((s) => s.status === 'pending_review').length;
+    const pendingQueue = queue.items.filter((i) => i.status === 'pending').length;
+    lines.push(
+      '',
+      `📬 Inbox: ${openInbox} | 🎬 Showcases: ${pendingShowcases} | 🚀 Fila: ${pendingQueue} | Backlog pronto: ${audit.readyToStart.length}`,
+    );
+
+    if (gateReason) {
+      lines.push(`⚡ Filtro CTO: ${gateReason}`);
+    }
+
+    return lines.join('\n');
   }
 
   private async sendInboxCard(item: InboxItem): Promise<void> {
@@ -385,6 +670,18 @@ export class DirectorBotEngine {
         return;
       }
 
+      if (data === 'act:cto') {
+        await this.telegram.answerCallbackQuery(cb.id, 'Gerando relatório do CTO...');
+        const report = await this.buildCtoReportText();
+        await this.telegram.sendMessage(chatId, report, [
+          [
+            { text: '📊 Atualizar /cto', callback_data: 'act:cto' },
+            { text: '🚀 Acionar Cronos', callback_data: 'act:go' },
+          ],
+        ]);
+        return;
+      }
+
       await this.telegram.answerCallbackQuery(cb.id, 'Ação desconhecida.');
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -494,10 +791,11 @@ export class DirectorBotEngine {
       await this.telegram.sendMessage(
         chatId,
         [
-          '🏛️ FepoRag Director Bot (FepoBot + Jev)',
+          '🏛️ FepoRag CTO Bot (FepoBot + Jev)',
           '',
           'Comandos rápidos (0 tokens):',
-          '• /status — resumo dos 7 departamentos e fila',
+          '• /cto (ou /relatorio) — briefing executivo do CTO com atividade ao vivo',
+          '• /status — resumo rápido dos 7 departamentos e fila',
           '• /inbox — reenviar itens abertos da Inbox',
           '• /showcases — reenviar Showcases pendentes',
           '• /board — quadro Kanban resumido',
@@ -506,9 +804,20 @@ export class DirectorBotEngine {
           '• /pause | /resume — pausar/retomar agência',
           '• /jev — telemetria de chamadas e custo do Jev',
           '',
-          'Ou escreva/mande áudio em linguagem natural (ex.: "Aprova o SHW-002", "Pede pra Lyra colocar chuva no Pátio").',
+          'O CTO também envia relatórios proativos sempre que o Jev detectar progresso relevante no jogo.',
         ].join('\n'),
       );
+      return;
+    }
+
+    if (command === '/cto' || command === '/relatorio') {
+      const report = await this.buildCtoReportText();
+      await this.telegram.sendMessage(chatId, report, [
+        [
+          { text: '📊 Atualizar /cto', callback_data: 'act:cto' },
+          { text: '🚀 Acionar Cronos', callback_data: 'act:go' },
+        ],
+      ]);
       return;
     }
 
@@ -656,8 +965,8 @@ export class DirectorBotEngine {
     const executeAction = async (): Promise<string> => {
       switch (cls.intent) {
         case 'status_report': {
-          await this.handleSlashCommand(chatId, '/status');
-          return 'Status enviado.';
+          await this.handleSlashCommand(chatId, '/cto');
+          return 'Relatório do CTO enviado.';
         }
         case 'pause_studio': {
           await this.store.setStudioPaused(true);

@@ -10,3 +10,6 @@
 
 ### Aprendizado (2026-12-19)
 - INB-001 aprovada pelo Diretor: docs/02, 03 e 05 promovidos para Base Oficial v1. Pacote @feporag/content v1.0.0 criado e validado 100% (4 Casas, 6 Classes com 3 ativas no Slice 1, 12 feitiços, 3 monstros + Mini-Chefe Guardião de Musgo Antigo, 4 Selos onCast/onHit/onBlock/onSummon, 21 itens + 3 receitas de Alquimia, 2 mapas centrados em [-w/2, w/2] alinhados ao game-core).
+
+### Aprendizado (2026-12-19)
+- M1-P2 (Prados de Dente-de-Leão): afastada zona_sapos_lagoa para (13.5, 1.5) r=6.5 maxCount=3 (18.05u do pouso) e aproximada zona_lumes_norte para (-6, -11.5) r=7 (2.6u do pouso, apenas Lumes passivos na entrada). Suavizado sapo_de_cristal para attackPower 12, attackIntervalMs 2600, aggroRadius 4.2. validate:content e balance-report aprovados com 0 erros e 0 avisos.

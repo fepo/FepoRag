@@ -10,6 +10,15 @@ import {
 } from '@modelcontextprotocol/ext-apps/server';
 import { z } from 'zod';
 import { StudioStore } from './store.js';
+import {
+  JevClient,
+  evaluateSprintImprovements,
+  pruneContextBlocks,
+  routeTaskModel,
+  splitMarkdownBlocks,
+  type ContextBlock,
+  type StudioDepartmentId,
+} from '../../../../packages/studio-jev/src/index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const APP_URI = 'ui://feporag-studio/app.html';
@@ -57,6 +66,7 @@ const directorVisibility: ('model' | 'app')[] = isDirectorMode ? ['model', 'app'
 
 const repoRoot = resolveRepoRoot();
 const store = new StudioStore(repoRoot);
+const jevClient = new JevClient();
 
 const server = new McpServer({
   name: 'feporag-studio',
@@ -673,6 +683,172 @@ registerAppTool(
           bytes: Buffer.byteLength(raw, 'utf-8'),
           truncated,
         },
+      },
+    };
+  },
+);
+
+registerAppTool(
+  server,
+  'studio_jev_prepare_dispatch',
+  {
+    title: 'Preparar despacho cirúrgico via Jev (Roteamento + Poda de Contexto)',
+    description:
+      'Usa @feporag/studio-jev para recomendar o tier de modelo ideal (flash_lite/flash/pro) e podar IDENTITY/MEMORY/RETROSPECTIVES/docs enviando apenas blocos relevantes.',
+    inputSchema: {
+      departmentId: departmentIdSchema,
+      taskId: z.string().optional(),
+      prompt: z.string().optional(),
+    },
+    _meta: {
+      ui: {
+        visibility: ['model', 'app'],
+      },
+    },
+  },
+  async ({ departmentId, taskId, prompt }) => {
+    const state = await store.getState();
+    const dept = state.orgChart.departments.find((d) => d.id === departmentId);
+    if (!dept) {
+      throw new Error(`Departamento não encontrado: ${departmentId}`);
+    }
+    const task = taskId ? state.tasks.find((t) => t.id === taskId) : undefined;
+    const title = task?.title ?? prompt?.slice(0, 80) ?? `Diretiva para ${dept.agentName}`;
+    const description = task?.description ?? prompt ?? '';
+
+    const routing = await routeTaskModel(jevClient, {
+      id: task?.id,
+      title,
+      departmentId: departmentId as StudioDepartmentId,
+      priority: task?.priority ?? 'medium',
+      description,
+      acceptanceCriteria: task?.acceptanceCriteria,
+    });
+
+    const docs = state.departmentDocs[dept.id];
+    const blocks: ContextBlock[] = [
+      ...splitMarkdownBlocks(`studio/departments/${dept.id}/IDENTITY.md`, docs.identity, { pinned: true }),
+      ...splitMarkdownBlocks(`studio/departments/${dept.id}/MEMORY.md`, docs.memory, { pinned: false }),
+      ...splitMarkdownBlocks(`studio/departments/${dept.id}/RETROSPECTIVES.md`, docs.retrospectives, {
+        pinned: false,
+      }),
+    ];
+    try {
+      const docsDir = path.join(repoRoot, 'docs');
+      const mdFiles = (await fs.readdir(docsDir)).filter((f) => f.endsWith('.md')).sort();
+      for (const f of mdFiles) {
+        const md = await fs.readFile(path.join(docsDir, f), 'utf-8');
+        blocks.push(...splitMarkdownBlocks(`docs/${f}`, md, { pinned: false, maxBlockChars: 1400 }));
+      }
+    } catch {
+      // docs opcional
+    }
+
+    const pruned = await pruneContextBlocks(jevClient, {
+      taskTitle: title,
+      taskDescription: description,
+      blocks,
+      maxBlocks: 6,
+      maxChars: 5600,
+    });
+
+    const parent = task?.parentAgentId
+      ? state.orgChart.departments.find((d) => d.id === task.parentAgentId)
+      : undefined;
+
+    const surgicalPrompt = [
+      `[FepoRag Studio → @${dept.id} | ${dept.agentName} (${dept.title})]`,
+      `[Roteamento Jev: modelo recomendado = ${routing.model} (${routing.source}) | contexto podado: ~${pruned.estimatedTokensSaved} tokens economizados]`,
+      `Fronteiras 🟢: ${dept.ownedPaths.join(', ')}`,
+      `Proibido editar 🔴: ${dept.restrictedPaths.join(', ') || '(nenhuma)'}`,
+      '',
+      task
+        ? `Tarefa ${task.id} (${task.milestone}) · Agente Pai: ${parent?.agentName ?? 'Orion'}: "${task.title}"\n${task.description}${
+            task.acceptanceCriteria.length
+              ? `\nCritérios:\n${task.acceptanceCriteria.map((c) => `- ${c}`).join('\n')}`
+              : ''
+          }`
+        : `Diretiva do Diretor (Felipe):\n${description}`,
+      '',
+      '### Contexto Cirúrgico Selecionado pelo Jev',
+      ...pruned.selected.map((b) => `#### ${b.sourcePath} — ${b.title}\n${b.content}`),
+      '',
+      `Ao concluir: valide/teste, atualize MEMORY.md/RETROSPECTIVES.md via studio_log_learning${
+        task ? `, mova ${task.id} para "review" via studio_upsert_task` : ''
+      } e publique Showcase se houver entrega visível.`,
+    ].join('\n');
+
+    return {
+      content: [
+        {
+          type: 'text',
+          text: `Jev roteou ${task?.id ?? dept.id} → ${routing.model} (${routing.source}), economizando ~${pruned.estimatedTokensSaved} tokens.`,
+        },
+      ],
+      structuredContent: {
+        jevDispatchPlan: {
+          recommendedModel: routing.model,
+          routingSource: routing.source,
+          routingReason: routing.reason,
+          estimatedTokensSaved: pruned.estimatedTokensSaved,
+          selectedBlocksCount: pruned.selected.length,
+          droppedBlocksCount: pruned.dropped.length,
+          surgicalPrompt,
+          jevConfigured: jevClient.isConfigured(),
+        },
+      },
+    };
+  },
+);
+
+registerAppTool(
+  server,
+  'studio_jev_sprint_review',
+  {
+    title: 'Revisão Jev da Sprint & Auto-Melhoria (Aegis + Cronos)',
+    description:
+      'Avalia saúde da Sprint, utilidade dos 9 departamentos (Zero-Lixo) e lições em RETROSPECTIVES.md candidatas a regras permanentes em IDENTITY.md.',
+    inputSchema: {
+      staleMinutes: z.number().int().min(5).max(1440).optional(),
+    },
+    _meta: {
+      ui: {
+        visibility: ['model', 'app'],
+      },
+    },
+  },
+  async ({ staleMinutes }) => {
+    const [state, audit] = await Promise.all([
+      store.getState(),
+      store.auditBacklog(staleMinutes ?? 30),
+    ]);
+
+    const deptSnapshots = state.orgChart.departments.map((dept) => {
+      const deptTasks = state.tasks.filter((t) => t.departmentId === dept.id);
+      return {
+        departmentId: dept.id as StudioDepartmentId,
+        agentName: dept.agentName,
+        activeTasks: deptTasks.filter((t) => t.status === 'in_progress').length,
+        reviewTasks: deptTasks.filter((t) => t.status === 'review').length,
+        doneTasks: deptTasks.filter((t) => t.status === 'done').length,
+        backlogTasks: deptTasks.filter((t) => t.status === 'backlog').length,
+        retrospectiveExcerpt: state.departmentDocs[dept.id]?.retrospectives ?? '',
+      };
+    });
+
+    const sprintReview = await evaluateSprintImprovements(jevClient, {
+      milestone: state.orgChart.currentMilestone,
+      departments: deptSnapshots,
+      readyBacklogTaskIds: audit.readyToStart,
+      stalledTaskIds: audit.stalled,
+    });
+
+    return {
+      content: [{ type: 'text', text: sprintReview.summary }],
+      structuredContent: {
+        ...state,
+        backlogAudit: audit,
+        sprintReview,
       },
     };
   },

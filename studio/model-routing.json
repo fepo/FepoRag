@@ -18,6 +18,7 @@
       "label": "Tier 1 — flash_lite (Ultra-econômico / Larga escala)",
       "model": "flash_lite",
       "useFor": [
+        "Atualização contínua de documentação (README, docs/*.md, guias, changelogs, MEMORY.md e RETROSPECTIVES.md)",
         "Auditoria periódica de backlog (Cronos)",
         "Varredura ampla de artefatos sem uso, docs desatualizados e limpeza de repo (Aegis)",
         "Classificação, resumos, checklists e pequenas edições mecânicas"
@@ -47,16 +48,27 @@
     }
   ],
   "jevIntegration": {
-    "status": "ready_to_connect",
+    "status": "connected",
+    "package": "packages/studio-jev",
+    "directorBot": "apps/director-bot",
+    "qaRunner": "tools/qa/jev-review.mjs",
+    "studioMcp": "apps/studio-mcp/src/server/index.ts",
     "purpose": "Motor plugável para avaliações e decisões em larga escala com economia extrema de tokens antes de escalar para LLMs.",
     "hookPoints": [
       "pre_dispatch_triage",
+      "context_pruning",
+      "traffic_light_guard",
+      "code_review_diff_gate",
+      "sprint_retrospective_improvement",
+      "cto_progress_reporting",
+      "director_mobile_intent_routing",
       "bulk_repo_cleanup_scoring",
       "content_balance_batch_eval",
       "decision_consistency_check"
     ]
   },
   "delegationRules": [
+    "REGRA PERMANENTE DO DIRETOR — Documentação sempre em flash_lite: toda atualização de documentação (README, docs/*.md, guias, changelogs, MEMORY.md, RETROSPECTIVES.md) deve usar o modelo mais barato (flash_lite); se um agente pro/flash concluir uma feature e precisar atualizar docs, delega a escrita documental via subagente flash_lite.",
     "Nenhum agente Tier 3 (pro) deve gastar tokens em varredura repetitiva de arquivos ou checagem mecânica — delegue para Tier 0 (scripts/JEV) ou subagente Tier 1 (flash_lite).",
     "Se uma tarefa em Tier 1 (flash_lite) apresentar ambiguidade arquitetural ou falhar 2 tentativas, escale automaticamente para Tier 2 (flash) ou Tier 3 (pro).",
     "Ao invocar subagentes via invoke_subagent, sempre informe o campo Model compatível com o tier da subtarefa (flash_lite, flash ou pro)."

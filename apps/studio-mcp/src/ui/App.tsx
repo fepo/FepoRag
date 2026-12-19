@@ -124,6 +124,21 @@ export default function App() {
   const [newTaskPriority, setNewTaskPriority] = useState<TaskPriority>('medium');
   const [newTaskDesc, setNewTaskDesc] = useState('');
   const [auditReport, setAuditReport] = useState<BacklogAuditReport | null>(null);
+  const [sprintReview, setSprintReview] = useState<{
+    milestone: string;
+    healthScore: number;
+    source: string;
+    idleDepartments: DepartmentId[];
+    overloadedDepartments: DepartmentId[];
+    identityCandidates: Array<{
+      departmentId: DepartmentId;
+      agentName: string;
+      suggestedRule: string;
+      confidence: number;
+    }>;
+    nextActions: string[];
+    summary: string;
+  } | null>(null);
 
   const flash = useCallback((msg: string) => {
     setToast(msg);
@@ -145,6 +160,9 @@ export default function App() {
     }
     if (sc.backlogAudit && typeof sc.backlogAudit === 'object') {
       setAuditReport(sc.backlogAudit as BacklogAuditReport);
+    }
+    if (sc.sprintReview && typeof sc.sprintReview === 'object') {
+      setSprintReview(sc.sprintReview as typeof sprintReview);
     }
   }, []);
 
@@ -173,7 +191,9 @@ export default function App() {
         const uiArgs =
           name === 'studio_get_state'
             ? { scope: 'full', ...args }
-            : name === 'studio_read_file'
+            : name === 'studio_read_file' ||
+                name === 'studio_jev_prepare_dispatch' ||
+                name === 'studio_jev_sprint_review'
               ? args
               : { includeFullState: true, ...args };
         const res = (await app.callServerTool({ name, arguments: uiArgs })) as {
@@ -517,9 +537,56 @@ export default function App() {
   const handleDispatchTask = async (task: StudioTask) => {
     const dept = deptById.get(task.departmentId);
     if (!dept) return;
-    const parent = task.parentAgentId ? deptById.get(task.parentAgentId) : undefined;
     await handleMoveTask(task, 'in_progress');
     await callTool('director_set_department_status', { departmentId: dept.id, status: 'working' });
+
+    const planRes = await callTool('studio_jev_prepare_dispatch', {
+      departmentId: dept.id,
+      taskId: task.id,
+    });
+    const plan = planRes?.structuredContent?.jevDispatchPlan as
+      | {
+          recommendedModel: string;
+          routingSource: string;
+          estimatedTokensSaved: number;
+          surgicalPrompt: string;
+        }
+      | undefined;
+
+    if (plan && app && canMessage) {
+      try {
+        if (parallelDispatch) {
+          const result = (await app.sendMessage({
+            role: 'user',
+            content: [{ type: 'text', text: plan.surgicalPrompt }],
+            _meta: { 'com.google.antigravity/message': { target: 'new' } },
+          } as Parameters<typeof app.sendMessage>[0])) as
+            | { _meta?: Record<string, { conversationId?: string }> }
+            | undefined;
+          const convId =
+            result?._meta?.['com.google.antigravity/message']?.conversationId ?? null;
+          await callTool('director_set_department_status', {
+            departmentId: dept.id,
+            status: 'working',
+            activeConversationId: convId,
+            activeTaskId: task.id,
+          });
+        } else {
+          await app.sendMessage({
+            role: 'user',
+            content: [{ type: 'text', text: plan.surgicalPrompt }],
+          });
+        }
+        flash(
+          `⚡ Jev roteou ${task.id} → ${plan.recommendedModel} (${plan.routingSource}) · ~${plan.estimatedTokensSaved} tokens podados!`,
+        );
+        return;
+      } catch {
+        // fallback para envio padrão abaixo
+      }
+    }
+
+    const parent = task.parentAgentId ? deptById.get(task.parentAgentId) : undefined;
     const criteria = task.acceptanceCriteria.length
       ? `\nCritérios de aceitação:\n${task.acceptanceCriteria.map((c) => `- ${c}`).join('\n')}`
       : '';
@@ -1269,7 +1336,21 @@ export default function App() {
                   }
                   title="Cronos revisa o backlog sem interromper agentes em foco"
                 >
-                  ⏱️ Auditar Backlog (Cronos)
+                  ⏱️ Auditar Backlog
+                </button>
+                <button
+                  className="btn btn-sm"
+                  disabled={busy}
+                  onClick={() =>
+                    callTool(
+                      'studio_jev_sprint_review',
+                      { staleMinutes: 30 },
+                      'Revisão Jev da Sprint concluída!',
+                    )
+                  }
+                  title="Jev analisa saúde da Sprint, cargos ociosos e lições de RETROSPECTIVES.md candidatas a IDENTITY.md"
+                >
+                  🧠 Revisão Jev Sprint
                 </button>
                 {canMessage && (
                   <>
@@ -1304,6 +1385,64 @@ export default function App() {
             {auditReport && (
               <div className="hint-banner">
                 <strong>⏱️ {auditReport.summary}</strong>
+              </div>
+            )}
+
+            {sprintReview && (
+              <div className="panel card-stack" style={{ gap: 8 }}>
+                <div className="row-between">
+                  <strong style={{ fontSize: 13 }}>🧠 {sprintReview.summary}</strong>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost"
+                    onClick={() => setSprintReview(null)}
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+                {sprintReview.nextActions.length > 0 && (
+                  <div style={{ fontSize: 11.5, color: 'var(--text-2)' }}>
+                    <strong>Próximas ações sugeridas:</strong>{' '}
+                    {sprintReview.nextActions.join(' · ')}
+                  </div>
+                )}
+                {sprintReview.identityCandidates.length > 0 && (
+                  <div className="card-stack" style={{ gap: 6 }}>
+                    <div style={{ fontSize: 11.5, fontWeight: 700 }}>
+                      Candidatas à promoção permanente em <code>IDENTITY.md</code>:
+                    </div>
+                    {sprintReview.identityCandidates.map((cand, idx) => (
+                      <div key={`${cand.departmentId}-${idx}`} className="row-between proposal-box">
+                        <div>
+                          <strong>
+                            {cand.agentName} (@{cand.departmentId})
+                          </strong>{' '}
+                          ({Math.round(cand.confidence * 100)}%): {cand.suggestedRule}
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-primary"
+                          disabled={busy}
+                          onClick={() =>
+                            void callTool(
+                              'studio_post_inbox',
+                              {
+                                type: 'self-improvement',
+                                departmentId: cand.departmentId,
+                                title: `Promoção Jev para IDENTITY.md (${cand.agentName})`,
+                                summary: `A Revisão Jev da Sprint selecionou esta lição recorrente de RETROSPECTIVES.md de ${cand.agentName} para virar regra permanente.`,
+                                proposedIdentityRule: cand.suggestedRule,
+                              },
+                              `Proposta de melhoria de ${cand.agentName} enviada à Inbox do Diretor!`,
+                            )
+                          }
+                        >
+                          Enviar p/ Inbox
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 

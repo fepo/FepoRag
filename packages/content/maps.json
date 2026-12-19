@@ -231,10 +231,10 @@
           "id": "zona_lumes_norte",
           "monsterId": "lume_saltitante",
           "center": {
-            "x": -12,
-            "y": -9
+            "x": -6,
+            "y": -11.5
           },
-          "radius": 8,
+          "radius": 7,
           "maxCount": 5,
           "respawnMs": 7000
         },
@@ -242,11 +242,11 @@
           "id": "zona_sapos_lagoa",
           "monsterId": "sapo_de_cristal",
           "center": {
-            "x": 14,
-            "y": -5
+            "x": 13.5,
+            "y": 1.5
           },
-          "radius": 8.5,
-          "maxCount": 4,
+          "radius": 6.5,
+          "maxCount": 3,
           "respawnMs": 9000
         },
         {

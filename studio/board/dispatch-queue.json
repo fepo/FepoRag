@@ -1,7 +1,35 @@
 {
-  "updatedAt": "2026-12-19T12:10:17.103Z",
+  "updatedAt": "2026-12-19T12:13:07.129Z",
   "paused": false,
   "items": [
+    {
+      "id": "DSP-009",
+      "kind": "showcase_reviewed",
+      "createdAt": "2026-12-19T12:13:07.129Z",
+      "departmentId": "ops-watcher",
+      "taskId": null,
+      "sourceId": "SHW-006",
+      "summary": "Showcase SHW-006 (\"M1-04 — HUD MMORPG Arcana, Trilha Celesta/SFX & Save Local (IndexedDB)\") aprovado pelo Diretor. Verificar tarefas destravadas no backlog.",
+      "preferredModel": "flash_lite",
+      "status": "pending",
+      "dispatchedAt": null,
+      "conversationId": null,
+      "note": null
+    },
+    {
+      "id": "DSP-008",
+      "kind": "showcase_reviewed",
+      "createdAt": "2026-12-19T12:13:03.574Z",
+      "departmentId": "art-tech",
+      "taskId": null,
+      "sourceId": "SHW-007",
+      "summary": "Diretor pediu ajustes no Showcase SHW-007 (\"Cena HD-2D & Atlas Pixel-Art — Pátio das Lanternas + Prados de Dente-de-Leão\"): refine melhor, mas ta no caminho correto, só está muito grosseiro ainda a UI",
+      "preferredModel": null,
+      "status": "pending",
+      "dispatchedAt": null,
+      "conversationId": null,
+      "note": null
+    },
     {
       "id": "DSP-007",
       "kind": "showcase_reviewed",

@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-19T12:10:17.100Z",
+  "updatedAt": "2026-12-19T12:13:07.127Z",
   "items": [
     {
       "id": "SHW-008",
@@ -24,7 +24,7 @@
       "departmentId": "art-tech",
       "title": "Cena HD-2D & Atlas Pixel-Art — Pátio das Lanternas + Prados de Dente-de-Leão",
       "summary": "Atlas pixel-art nítido (THREE.NearestFilter + SRGBColorSpace, sem mipmap blur) e motor HD-2D / 2.5D Three.js para o Pátio das Lanternas e Prados de Dente-de-Leão: sprites chibi-anime 48x64 em 4 direções com troca instantânea de paleta das 4 Casas (Brasa-Viva, Coruja-Cinza, Raiz-Funda, Véu-de-Obsidiana), 3 NPCs exclusivos (Mentor Alaric, Mestra Isolde com caldeirão, Curador Vesper com orbe dourado), Familiares (Golem de Quartzo e Corvo de Faísca), 4 Monstros do Anel 1 incluindo o Mini-Chefe Guardião de Musgo Antigo (80x80), ciclo Dia/Crepúsculo/Noite com lanternas flutuantes e vitrais góticos acendendo ao anoitecer, portais giratórios e VFX completos de combate HD-2D.",
-      "status": "pending_review",
+      "status": "changes_requested",
       "createdAt": "2026-12-19T12:04:07.037Z",
       "previewFiles": [
         "apps/client/src/sprites/pixel-art-atlas.ts",
@@ -34,7 +34,7 @@
         "apps/client/src/renderer/vfx-system.ts"
       ],
       "previewUrl": null,
-      "directorFeedback": null
+      "directorFeedback": "refine melhor, mas ta no caminho correto, só está muito grosseiro ainda a UI"
     },
     {
       "id": "SHW-006",
@@ -42,7 +42,7 @@
       "departmentId": "ui-designer",
       "title": "M1-04 — HUD MMORPG Arcana, Trilha Celesta/SFX & Save Local (IndexedDB)",
       "summary": "HUD MMORPG arcana completa (Placa do Bruxo com relógio dia/noite, Alvo Selecionado, Hotbar 1-4 + Poções 5-7, Barra de Cast, gavetas de Casas/Classes, 5 Atributos, Inventário 6 Slots + Selos + Alquimia, Log RO colorido), sintetizador Web Audio (valsa celesta/harpa no Pátio + tema nos Prados + SFX elementais/Level Up) e save local IndexedDB com fallback. 0 erros TS e SSR/hygiene PASS.",
-      "status": "pending_review",
+      "status": "approved",
       "createdAt": "2026-12-19T12:02:45.260Z",
       "previewFiles": [
         "apps/client/src/ui/HudOverlay.tsx",
@@ -51,7 +51,7 @@
         "apps/client/src/storage/save-store.ts"
       ],
       "previewUrl": null,
-      "directorFeedback": null
+      "directorFeedback": "Aprovado pelo Diretor via celular."
     },
     {
       "id": "SHW-005",

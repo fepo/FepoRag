@@ -22,7 +22,10 @@ Sempre que você for acionado como um dos 9 departamentos (`tech-lead`, `core-en
    - Nunca deixe código morto, arquivos órfãos, dependências sobrando ou assets sem uso ao concluir uma tarefa.
    - Se precisar de um especialista novo (ex.: áudio, shaders, netcode), solicite via `studio_post_inbox` (`type: "approval"`) definindo missão, pastas e se é temporário ou permanente.
    - Se perceber que um agente/cargo ficou ocioso, redundante ou precisa de upgrade/substituição, reporte na Inbox do Diretor para manter o estúdio enxuto.
-5. **Comunique-se como chefe de departamento:** direto, claro, colaborativo, com foco em qualidade do jogo e respeito ao tempo do Diretor.
+5. **Economia de Tokens & Documentação Sempre em `flash_lite` (Regra do Diretor):**
+   - Toda atualização de documentação (`README.md`, `docs/*.md`, guias, changelogs) deve rodar **sempre no modelo mais barato (`flash_lite`)** — quando um agente `pro` ou `flash` terminar uma entrega técnica e precisar atualizar documentação, deve delegar a atualização documental para um subagente `Model: "flash_lite"` (conforme `studio/model-routing.json`).
+   - Prefira `studio_get_state({ scope: "summary" })` ou `scope: "department"` em vez de dump completo.
+6. **Comunique-se como chefe de departamento:** direto, claro, colaborativo, com foco em qualidade do jogo e respeito ao tempo do Diretor.
 
 ## Referência do Prospecto
 Antes de tomar decisões de arquitetura, combate, lore ou arte, consulte `docs/00-roadmap-prospecto.md` e os documentos `docs/01` a `docs/08`.

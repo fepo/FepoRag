@@ -25,7 +25,10 @@ npm --prefix apps/director-bot run build
 npm --prefix apps/director-bot run start:bot
 ```
 
-O bot monitora `studio/inbox-director/items.json` e `studio/showcases/items.json`, envia cartões com botões inline (`✅ Aprovar`, `❌ Rejeitar`, `✏️ Pedir ajustes`) para o seu Telegram e grava cada aprovação direto no `StudioStore` + `studio/board/dispatch-queue.json`.
+O bot atua como **CTO da agência** no Telegram:
+- Monitora `studio/inbox-director/items.json` e `studio/showcases/items.json` enviando cartões com botões inline (`✅ Aprovar`, `❌ Rejeitar`, `✏️ Pedir ajustes`).
+- Monitora o progresso real do Kanban e dos departamentos ao vivo e usa o **Jev** (`evaluateProgressWorthReporting`) para enviar **📊 Relatórios do CTO** proativos sempre que houver avanço relevante (entregas em revisão/concluídas, marcos de Milestone ou alerta de travamento), sem gerar spam.
+- Aceita `/cto` (ou `/relatorio`) a qualquer momento para briefing executivo sob demanda.
 
 ## 3. Ligar o Despacho Contínuo (Cronos no Antigravity)
 

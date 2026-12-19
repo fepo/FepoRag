@@ -90,8 +90,8 @@
       "emoji": "🎛️",
       "color": "#06b6d4",
       "status": "reviewing",
-      "activeConversationId": "016a68ae-9da9-4927-9a4f-64c5651b859d",
-      "activeTaskId": "M1-04",
+      "activeConversationId": "c6fa550a-2ca3-494d-aa9a-17da568217fc",
+      "activeTaskId": "M1-P1",
       "defaultModelTier": "flash",
       "delegatesTo": [
         "tier0_jev_deterministic",
@@ -115,8 +115,8 @@
       "emoji": "📜",
       "color": "#a855f7",
       "status": "reviewing",
-      "activeConversationId": "82c549a7-5ddf-404c-a4c3-1bb4596f0071",
-      "activeTaskId": "M1-05",
+      "activeConversationId": "19d85183-9e12-4dd5-8755-a91b2e4a1ee9",
+      "activeTaskId": "M1-P2",
       "defaultModelTier": "flash",
       "delegatesTo": [
         "tier0_jev_deterministic",

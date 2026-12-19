@@ -4,8 +4,11 @@ import {
   JevClient,
   classifyDirectorMessage,
   detectAgentStall,
+  evaluateProgressWorthReporting,
+  evaluateSprintImprovements,
   evaluateTrafficLight,
   pruneContextBlocks,
+  reviewCodeChanges,
   routeTaskModel,
   splitMarkdownBlocks,
 } from '../src/index.js';
@@ -80,6 +83,17 @@ test('routeTaskModel short-circuits ops-watcher deterministically without spendi
   assert.equal(called, false);
   assert.equal(decision.model, 'flash_lite');
   assert.equal(decision.source, 'deterministic');
+
+  // Director rule: documentation updates always route to flash_lite deterministically
+  const docDecision = await routeTaskModel(client, {
+    title: 'Atualizar documentação em docs/08 e README.md',
+    departmentId: 'tech-lead',
+    priority: 'high',
+    description: 'Sincronizar README e docs de operação.',
+  });
+  assert.equal(called, false);
+  assert.equal(docDecision.model, 'flash_lite');
+  assert.equal(docDecision.source, 'deterministic');
 });
 
 test('pruneContextBlocks scores in parallel via Jev and trims irrelevant blocks', async () => {
@@ -210,4 +224,157 @@ test('offline fallback works gracefully without API key', async () => {
   });
   assert.equal(redCmd.isRedLight, true);
   assert.equal(redCmd.source, 'fallback');
+});
+
+test('evaluateProgressWorthReporting filters noisy micro-updates and reports meaningful deliveries via Jev', async () => {
+  const client = new JevClient({
+    apiKey: 'typesafe_test_key',
+    fetchFn: createMockFetch(() => ({
+      model: 'jev-1.16.0',
+      answers: {
+        worth_reporting: { type: 'noul', noul: 0.88 },
+        usefulness: { type: 'score', score: 2.4, confidence: 0.9 },
+      },
+      usage: { input_tokens: 180, output_tokens: 0 },
+    })),
+  });
+
+  const decision = await evaluateProgressWorthReporting(client, {
+    milestone: 'Milestone 1',
+    events: [
+      {
+        kind: 'task_review',
+        departmentId: 'art-tech',
+        taskId: 'M1-03',
+        title: 'Cena HD-2D Pátio das Lanternas pronta para revisão',
+      },
+    ],
+    minutesSinceLastReport: 12,
+    activeDepartmentsCount: 2,
+    completedOrReviewTasksCount: 5,
+    totalTasksCount: 6,
+  });
+
+  assert.equal(decision.shouldReport, true);
+  assert.equal(decision.source, 'jev');
+  assert.ok(decision.usefulnessScore >= 2.0);
+
+  // Offline minor single task_started within cooldown waits for batching
+  const offline = new JevClient({ apiKey: null });
+  const quiet = await evaluateProgressWorthReporting(offline, {
+    milestone: 'Milestone 1',
+    events: [
+      {
+        kind: 'task_started',
+        departmentId: 'ui-designer',
+        taskId: 'M1-04',
+        title: 'HUD base iniciada',
+      },
+    ],
+    minutesSinceLastReport: 3,
+    activeDepartmentsCount: 2,
+    completedOrReviewTasksCount: 3,
+    totalTasksCount: 6,
+  });
+  assert.equal(quiet.shouldReport, false);
+});
+
+test('reviewCodeChanges blocks DOM leaks in game-core deterministically and scores diffs via Jev', async () => {
+  const offline = new JevClient({ apiKey: null });
+  const domLeak = await reviewCodeChanges(offline, {
+    departmentId: 'core-engineer',
+    ownedPaths: ['packages/game-core/'],
+    restrictedPaths: ['apps/client/'],
+    touchedPaths: ['packages/game-core/src/simulation/engine.ts'],
+    summary: 'Accidental window access',
+    diffExcerpt: '+ const w = window.innerWidth;',
+  });
+  assert.equal(domLeak.verdict, 'request_changes');
+  assert.ok(domLeak.findings.some((f) => f.includes('DOM')));
+
+  const client = new JevClient({
+    apiKey: 'typesafe_test_key',
+    fetchFn: createMockFetch((body) => {
+      const q = body.questions as Record<string, unknown>;
+      if ('dead_code_risk' in q) {
+        return {
+          model: 'jev-1.16.0',
+          answers: {
+            dead_code_risk: { type: 'noul', noul: 0.12 },
+            architecture_drift: { type: 'noul', noul: 0.08 },
+            verdict: { type: 'choice', choice: 'approve', confidence: 0.94, probabilities: { approve: 0.94 } },
+          },
+          usage: { input_tokens: 220, output_tokens: 0 },
+        };
+      }
+      return {
+        model: 'jev-1.16.0',
+        answers: {
+          pillar_change: { type: 'noul', noul: 0.05 },
+          prompt_injection: { type: 'noul', noul: 0.01 },
+          needs_director: { type: 'noul', noul: 0.04 },
+        },
+        usage: { input_tokens: 150, output_tokens: 0 },
+      };
+    }),
+  });
+
+  const clean = await reviewCodeChanges(client, {
+    departmentId: 'ui-designer',
+    ownedPaths: ['apps/client/src/ui/'],
+    restrictedPaths: ['packages/game-core/'],
+    touchedPaths: ['apps/client/src/ui/hud.css'],
+    summary: 'Increase tooltip z-index above combat log',
+    diffExcerpt: '+ .feporag-tooltip { z-index: 60; }',
+  });
+  assert.equal(clean.verdict, 'approve');
+  assert.equal(clean.recommendedReviewer, 'ux-reviewer');
+  assert.equal(clean.source, 'jev');
+});
+
+test('evaluateSprintImprovements surfaces IDENTITY.md candidates and idle agents', async () => {
+  const client = new JevClient({
+    apiKey: 'typesafe_test_key',
+    fetchFn: createMockFetch(() => ({
+      model: 'jev-1.16.0',
+      answers: {
+        sprint_health: { type: 'score', score: 2.7, confidence: 0.9 },
+        promote_0: { type: 'noul', noul: 0.85 },
+      },
+      usage: { input_tokens: 240, output_tokens: 0 },
+    })),
+  });
+
+  const report = await evaluateSprintImprovements(client, {
+    milestone: 'Milestone 1',
+    readyBacklogTaskIds: ['M1-P1'],
+    stalledTaskIds: [],
+    departments: [
+      {
+        departmentId: 'ux-reviewer',
+        agentName: 'Iris',
+        activeTasks: 0,
+        reviewTasks: 1,
+        doneTasks: 1,
+        backlogTasks: 0,
+        retrospectiveExcerpt:
+          '- **Lição aplicada:** Sempre inspecionar no navegador real com modelo flash antes de declarar UX fechada.',
+      },
+      {
+        departmentId: 'core-engineer',
+        agentName: 'Kael',
+        activeTasks: 0,
+        reviewTasks: 0,
+        doneTasks: 0,
+        backlogTasks: 0,
+        retrospectiveExcerpt: '',
+      },
+    ],
+  });
+
+  assert.equal(report.source, 'jev');
+  assert.ok(report.healthScore >= 2.5);
+  assert.deepEqual(report.idleDepartments, ['core-engineer']);
+  assert.equal(report.identityCandidates.length, 1);
+  assert.equal(report.identityCandidates[0]?.departmentId, 'ux-reviewer');
 });

@@ -61,7 +61,8 @@
   position: absolute;
   top: 14px;
   left: 14px;
-  width: 318px;
+  width: 356px;
+  z-index: 15;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -76,25 +77,24 @@
 
 .hud-map-row {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  align-items: flex-start;
   gap: 8px;
 }
 
 .hud-map-title {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
   font-family: var(--hud-serif);
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 700;
+  line-height: 1.28;
   color: var(--hud-gold);
   letter-spacing: 0.01em;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
   min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
 .hud-clock-pill {
@@ -116,8 +116,16 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 5px 6px;
   font-size: 11px;
+}
+
+.hud-map-subrow-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
 .hud-zone-badge {
@@ -444,6 +452,7 @@
   width: 340px;
   max-width: calc(100vw - 680px);
   min-width: 260px;
+  z-index: 20;
 }
 
 .hud-target-plate {
@@ -585,6 +594,7 @@
   position: absolute;
   top: 14px;
   right: 14px;
+  z-index: 30;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -1335,10 +1345,17 @@
   bottom: 14px;
   left: 50%;
   transform: translateX(-50%);
+  z-index: 45;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
+}
+
+.hud-hotbar-stage {
+  position: relative;
+  display: flex;
+  justify-content: center;
 }
 
 .hud-targeting-banner {
@@ -1414,9 +1431,9 @@
 
 .hud-spell-slot {
   position: relative;
-  width: 68px;
-  height: 64px;
-  padding: 5px 4px 4px;
+  width: 84px;
+  height: 70px;
+  padding: 4px 4px 5px;
   border-radius: 8px;
   background: linear-gradient(180deg, rgba(22, 32, 54, 0.94), rgba(10, 15, 28, 0.96));
   border: 1.5px solid rgba(214, 178, 102, 0.42);
@@ -1425,7 +1442,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
+  gap: 3px;
   overflow: hidden;
   transition: transform 110ms ease, border-color 140ms ease, box-shadow 140ms ease;
 }
@@ -1447,7 +1465,7 @@
 }
 
 .hud-spell-slot.potion {
-  width: 56px;
+  width: 58px;
 }
 
 .hud-spell-slot.potion.empty {
@@ -1487,9 +1505,10 @@
 }
 
 .hud-spell-icon {
-  margin-top: 8px;
-  width: 26px;
-  height: 26px;
+  margin-top: 7px;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
   border-radius: 7px;
   display: flex;
   align-items: center;
@@ -1505,12 +1524,16 @@
 
 .hud-spell-short-name {
   width: 100%;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-size: 9.5px;
   font-weight: 600;
+  line-height: 1.12;
   text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: break-word;
   color: #f3ecda;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
 }
@@ -1549,14 +1572,15 @@
   bottom: calc(100% + 10px);
   left: 50%;
   transform: translateX(-50%);
-  width: 268px;
+  width: 292px;
+  max-width: calc(100vw - 28px);
   padding: 10px 11px;
   border-radius: 9px;
-  background: rgba(9, 14, 27, 0.96);
+  background: rgba(9, 14, 27, 0.97);
   border: 1px solid rgba(236, 208, 138, 0.62);
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.75);
   pointer-events: none;
-  z-index: 40;
+  z-index: 50;
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -1608,8 +1632,9 @@
   bottom: 14px;
   left: 14px;
   width: 344px;
-  max-width: calc(50vw - 260px);
-  min-width: 250px;
+  max-width: calc(50vw - 316px);
+  min-width: 220px;
+  z-index: 10;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1707,15 +1732,24 @@
 /* Responsive adjustments for smaller playtest viewports */
 @media (max-width: 1120px) {
   .hud-top-left {
-    width: 278px;
+    width: 304px;
   }
 
   .hud-tool-btn span.hud-btn-label {
     display: none;
   }
 
+  .hud-spell-slot {
+    width: 76px;
+    height: 68px;
+  }
+
+  .hud-spell-slot.potion {
+    width: 52px;
+  }
+
   .hud-bottom-left {
     width: 264px;
-    max-width: 34vw;
+    max-width: calc(50vw - 290px);
   }
 }

@@ -10,8 +10,10 @@ Mantemos **um único monorepo público (`FepoRag`)** para evitar caos de sincron
 FepoRag/
 ├── studio/
 │   ├── company-charter.md           # Constituição do estúdio (Semáforo, handoffs, auto-melhoria)
-│   ├── org-chart.json               # Organograma vivo dos 6 cargos e fronteiras de pasta
+│   ├── org-chart.json               # Organograma vivo dos 9 cargos e fronteiras de pasta
+│   ├── model-routing.json           # Roteamento de modelos e diretrizes de economia de tokens
 │   ├── board/tasks.json             # Quadro Kanban das Sprints / Milestones
+│   ├── board/dispatch-queue.json    # Fila de despacho e tarefas automatizadas do estúdio
 │   ├── inbox-director/items.json    # Perguntas, aprovações e propostas de auto-melhoria pro Diretor
 │   ├── showcases/items.json         # Vitrine de demos, prints e marcos entregues pelos departamentos
 │   └── departments/
@@ -20,9 +22,16 @@ FepoRag/
 │       ├── art-tech/                # Memória isolada do Artista Técnico HD-2D & Pixel Art
 │       ├── ui-designer/             # Memória isolada do Designer de UI/UX MMORPG & Áudio
 │       ├── game-designer/           # Memória isolada do Game Designer, Lore & Balanceamento
-│       └── qa-engineer/             # Memória isolada de QA & Simulação Automatizada
+│       ├── qa-engineer/             # Memória isolada de QA & Simulação Automatizada
+│       ├── ops-watcher/             # Memória isolada do Ops Watcher / Cronos (Guardião de Fluxo)
+│       ├── repo-auditor/            # Memória isolada do Repo Auditor / Aegis (Zero-Lixo & Decisões)
+│       └── ux-reviewer/             # Memória isolada da UX Reviewer / Iris (Beleza HD-2D & UI)
+├── packages/
+│   ├── studio-core/                 # Núcleo compartilhado de estado e manipulação do estúdio
+│   └── studio-jev/                  # Ponte determinística JEV (JSON Evaluation/Validation) & Tier 0
 ├── apps/
-│   └── studio-mcp/                  # Servidor MCP + UI interativa nativa do Antigravity (FepoRag Studio)
+│   ├── studio-mcp/                  # Servidor MCP + UI interativa nativa do Antigravity (FepoRag Studio)
+│   └── director-bot/                # Bot Telegram de Controle Remoto Mobile (FepoBot CTO + Cronos)
 ├── .agents/                         # Skills de operação por departamento (descoberta automática)
 └── AGENTS.md                        # Regra raiz do repositório para qualquer agente que abrir o projeto
 ```
@@ -50,6 +59,8 @@ Cada departamento em `studio/departments/<id>/` possui 3 arquivos vivos:
 
 ### Economia de Tokens, Roteamento de Modelos & Ponte JEV
 Definida em `studio/model-routing.json`:
+- **Regra Permanente do Diretor:** Toda atualização contínua de documentação (`README.md`, `docs/*.md`, guias, changelogs) deve rodar **sempre no modelo mais barato (`flash_lite`)**, delegando via subagente `flash_lite` quando necessário.
+- **Ponte JEV (`packages/studio-jev/`):** Ativa para execução determinística (Tier 0 — 0 tokens) em validações Zod, detecção de código/arquivos mortos e simulações de balanceamento.
 - **Tier 0 (Determinístico / JEV — 0 tokens):** validações Zod, detecção de código/arquivos mortos, simulações de balanceamento e avaliações em larga escala via JEV.
 - **Tier 1 (`flash_lite`):** varreduras amplas do repositório (`Aegis`), auditoria de backlog (`Cronos`), checklists e edições mecânicas.
 - **Tier 2 (`flash`):** implementação bem especificada (`Vega`, `Soren`, `Nora`) e revisão de UI/UX (`Iris`).
@@ -106,13 +117,22 @@ A empresa é um organismo vivo, mas **enxuto** — nunca pode acumular código m
 
 ---
 
-## 5. Interface do Escritório: MCP App `FepoRag Studio`
+## 5.1. Controle Remoto Mobile — FepoBot CTO (Telegram) + Cronos
+
+Implementado em `apps/director-bot/`, o **FepoBot CTO** oferece controle operacional completo via Telegram para o Game Director:
+- **Botões Inline de Inbox / Showcases:** interações rápidas para aprovar propostas de auto-melhoria, responder dúvidas dos departamentos e revisar Showcases diretamente do celular.
+- **Relatórios Proativos do CTO:** notificações automáticas filtradas e validadas através da ponte JEV (`packages/studio-jev/`) sobre o progresso das Sprints.
+- **Comando `/cto`:** status executivo em tempo real de todos os 9 departamentos.
+- **Segurança & Trava 🔴 com PIN:** restrição de comandos destrutivos e aprovação de milestones críticas protegida por PIN exclusivo do Diretor.
+- **Despacho Autônomo via Cronos + `ConversationService`:** agendamento de verificações de backlog e disparo automatizado de tarefas em paralelo via Cronos (`ops-watcher`).
+
+---
 
 O painel **FepoRag Studio** é um **MCP App nativo do Antigravity** (empacotado como plugin local `feporag-studio`, com código-fonte versionado em `apps/studio-mcp/`):
 
 - **Abre no painel lateral (`aux_pane`) ou em tela cheia na barra lateral (`global`)** sem exigir API Key externa.
 - **4 Abas de Comando do Diretor:**
-  1. **Escritório (Cargos & Chat):** os 6 chefes de departamento com avatar, status, pastas de propriedade, leitura ao vivo de `IDENTITY.md`, `MEMORY.md` e `RETROSPECTIVES.md`, e botão **Enviar Diretiva / Abrir Conversa** diretamente no Antigravity.
+  1. **Escritório (Cargos & Chat):** os 9 departamentos com avatar, status, pastas de propriedade, leitura ao vivo de `IDENTITY.md`, `MEMORY.md` e `RETROSPECTIVES.md`, e botão **Enviar Diretiva / Abrir Conversa** diretamente no Antigravity.
   2. **Inbox do Diretor:** perguntas pendentes dos agentes e propostas de auto-melhoria (`IDENTITY.md`) com resposta/aprovação em 1 clique.
   3. **Quadro Kanban (Sprints):** filtro por cargo/milestone, criação de tarefas, movimentação entre colunas e botão **Despachar Tarefa pro Agente**.
   4. **Vitrine de Showcases:** galeria de protótipos, entregas e relatórios, com botões de **Aprovar / Pedir Ajustes** e atalho para abrir arquivos ou o preview jogável no painel lateral.

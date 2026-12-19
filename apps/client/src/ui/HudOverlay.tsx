@@ -720,6 +720,16 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
   );
 
   const firstPortal = currentMap?.portals[0];
+  const hoveredSpell = hoveredSpellId
+    ? activeSpells.find((s) => s.id === hoveredSpellId)
+    : undefined;
+  const hoveredPotionMeta = hoveredPotionId
+    ? QUICK_POTIONS.find((p) => p.itemId === hoveredPotionId)
+    : undefined;
+  const hoveredPotionDef = hoveredPotionMeta ? itemById.get(hoveredPotionMeta.itemId) : undefined;
+  const hoveredPotionQty = hoveredPotionMeta
+    ? (inventoryQtyById.get(hoveredPotionMeta.itemId) ?? 0)
+    : 0;
   const equippedMap = progression.equipped as Partial<
     Record<EquipSlot, { itemId: string; seals: string[] }>
   >;
@@ -748,13 +758,8 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
         >
           <div className="hud-map-row">
             <div className="hud-map-title" title={currentMap?.name ?? snapshot.mapId}>
-              <Compass size={14} color="#ecd08a" style={{ flexShrink: 0 }} />
+              <Compass size={14} color="#ecd08a" style={{ flexShrink: 0, marginTop: 2 }} />
               <span>{currentMap?.name ?? snapshot.mapId}</span>
-            </div>
-            <div className="hud-clock-pill" title="Ciclo Dia / Crepúsculo / Noite">
-              {renderDayIcon(dayInfo.phase)}
-              <span>{dayInfo.phase}</span>
-              <span>{dayInfo.clockText}</span>
             </div>
           </div>
 
@@ -762,20 +767,27 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             <span className={`hud-zone-badge ${currentMap?.isSafeZone ? 'safe' : 'combat'}`}>
               {currentMap?.isSafeZone ? 'Zona Segura · Anel 0' : `Combate · Anel ${currentMap?.ring ?? 1}`}
             </span>
-            {firstPortal && (
-              <button
-                type="button"
-                className="hud-portal-chip"
-                title={`Viajar para ${firstPortal.label}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onSendCommand({ type: 'use_portal', portalId: firstPortal.id });
-                }}
-              >
-                <Sparkles size={11} />
-                <span>Portal: {firstPortal.targetMapId === 'patio_das_lanternas' ? 'Pátio' : 'Prados'}</span>
-              </button>
-            )}
+            <div className="hud-map-subrow-right">
+              <div className="hud-clock-pill" title="Ciclo Dia / Crepúsculo / Noite">
+                {renderDayIcon(dayInfo.phase)}
+                <span>{dayInfo.phase}</span>
+                <span>{dayInfo.clockText}</span>
+              </div>
+              {firstPortal && (
+                <button
+                  type="button"
+                  className="hud-portal-chip"
+                  title={`Viajar para ${firstPortal.label}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSendCommand({ type: 'use_portal', portalId: firstPortal.id });
+                  }}
+                >
+                  <Sparkles size={11} />
+                  <span>Portal: {firstPortal.targetMapId === 'patio_das_lanternas' ? 'Pátio' : 'Prados'}</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -2003,144 +2015,143 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
           </div>
         )}
 
-        <div
-          className="feporag-hud-panel hud-hotbar"
-          onMouseDown={stopHudEvent}
-          onPointerDown={stopHudEvent}
-          onClick={stopHudEvent}
-          onDoubleClick={stopHudEvent}
-        >
-          {activeSpells.map((spell, idx) => {
-            const cdMs = progression.cooldownsRemainingMs[spell.id] ?? 0;
-            const cdRatio =
-              spell.cooldownMs > 0 ? Math.max(0, Math.min(1, cdMs / spell.cooldownMs)) : 0;
-            const notEnoughMana = player.mana < spell.manaCost;
-            const isTargeting = targetingSpellId === spell.id;
-            const showTip = hoveredSpellId === spell.id;
+        <div className="hud-hotbar-stage">
+          {hoveredSpell && (
+            <div className="hud-tooltip">
+              <div className="hud-tooltip-title">
+                <span>{hoveredSpell.name}</span>
+                <span
+                  style={{
+                    fontSize: 10.5,
+                    color: ELEMENT_META[hoveredSpell.element].color,
+                    fontFamily: 'system-ui, sans-serif',
+                  }}
+                >
+                  {ELEMENT_META[hoveredSpell.element].label}
+                </span>
+              </div>
+              <div className="hud-tooltip-meta">
+                <span>{TARGET_MODE_LABELS[hoveredSpell.targetMode]}</span>
+                <span>· {hoveredSpell.manaCost} SP</span>
+                <span>· Cast {formatSec(hoveredSpell.castTimeMs)}</span>
+                <span>· Recarga {formatSec(hoveredSpell.cooldownMs)}</span>
+              </div>
+              <div className="hud-tooltip-desc">{hoveredSpell.description}</div>
+              {hoveredSpell.elementalCombo && (
+                <div className="hud-tooltip-combo">
+                  <strong>⚡ Combo {hoveredSpell.elementalCombo.comboName}:</strong> requer alvo{' '}
+                  <em>{STATUS_META[hoveredSpell.elementalCombo.requiresStatus].label}</em> (+
+                  {Math.round((hoveredSpell.elementalCombo.bonusDamageMultiplier - 1) * 100)}% dano
+                  {hoveredSpell.elementalCombo.bonusStatus
+                    ? ` + ${STATUS_META[hoveredSpell.elementalCombo.bonusStatus].label}`
+                    : ''}
+                  ).
+                </div>
+              )}
+            </div>
+          )}
 
-            return (
-              <div
-                key={spell.id}
-                className="hud-spell-slot-wrap"
-                onMouseEnter={() => setHoveredSpellId(spell.id)}
-                onMouseLeave={() =>
-                  setHoveredSpellId((curr) => (curr === spell.id ? null : curr))
-                }
-              >
-                {showTip && (
-                  <div className="hud-tooltip">
-                    <div className="hud-tooltip-title">
-                      <span>{spell.name}</span>
-                      <span
-                        style={{
-                          fontSize: 10.5,
-                          color: ELEMENT_META[spell.element].color,
-                          fontFamily: 'system-ui, sans-serif',
-                        }}
-                      >
-                        {ELEMENT_META[spell.element].label}
-                      </span>
-                    </div>
-                    <div className="hud-tooltip-meta">
-                      <span>{TARGET_MODE_LABELS[spell.targetMode]}</span>
-                      <span>· {spell.manaCost} SP</span>
-                      <span>· Cast {formatSec(spell.castTimeMs)}</span>
-                      <span>· Recarga {formatSec(spell.cooldownMs)}</span>
-                    </div>
-                    <div className="hud-tooltip-desc">{spell.description}</div>
-                    {spell.elementalCombo && (
-                      <div className="hud-tooltip-combo">
-                        <strong>⚡ Combo {spell.elementalCombo.comboName}:</strong> requer alvo{' '}
-                        <em>{STATUS_META[spell.elementalCombo.requiresStatus].label}</em> (+
-                        {Math.round((spell.elementalCombo.bonusDamageMultiplier - 1) * 100)}% dano
-                        {spell.elementalCombo.bonusStatus
-                          ? ` + ${STATUS_META[spell.elementalCombo.bonusStatus].label}`
-                          : ''}
-                        ).
+          {!hoveredSpell && hoveredPotionMeta && hoveredPotionDef && (
+            <div className="hud-tooltip">
+              <div className="hud-tooltip-title">
+                <span>{hoveredPotionDef.name}</span>
+                <span style={{ fontSize: 11, color: '#ecd08a' }}>×{hoveredPotionQty}</span>
+              </div>
+              <div className="hud-tooltip-desc">{hoveredPotionDef.description}</div>
+            </div>
+          )}
+
+          <div
+            className="feporag-hud-panel hud-hotbar"
+            onMouseDown={stopHudEvent}
+            onPointerDown={stopHudEvent}
+            onClick={stopHudEvent}
+            onDoubleClick={stopHudEvent}
+          >
+            {activeSpells.map((spell, idx) => {
+              const cdMs = progression.cooldownsRemainingMs[spell.id] ?? 0;
+              const cdRatio =
+                spell.cooldownMs > 0 ? Math.max(0, Math.min(1, cdMs / spell.cooldownMs)) : 0;
+              const notEnoughMana = player.mana < spell.manaCost;
+              const isTargeting = targetingSpellId === spell.id;
+
+              return (
+                <div
+                  key={spell.id}
+                  className="hud-spell-slot-wrap"
+                  onMouseEnter={() => setHoveredSpellId(spell.id)}
+                  onMouseLeave={() =>
+                    setHoveredSpellId((curr) => (curr === spell.id ? null : curr))
+                  }
+                >
+                  <button
+                    type="button"
+                    className={`hud-spell-slot ${isTargeting ? 'targeting' : ''} ${
+                      notEnoughMana ? 'no-mana' : ''
+                    }`}
+                    style={{ '--spell-color': spell.vfxColor } as React.CSSProperties}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleCastOrTargetSpell(spell);
+                    }}
+                  >
+                    <span className="hud-slot-key">{idx + 1}</span>
+                    <span className={`hud-slot-cost ${notEnoughMana ? 'insufficient' : ''}`}>
+                      {spell.manaCost}
+                    </span>
+                    <span className="hud-spell-icon">{renderElementIcon(spell.element, 16)}</span>
+                    <span className="hud-spell-short-name">{getShortSpellLabel(spell.name)}</span>
+
+                    {cdMs > 0 && (
+                      <div className="hud-cd-overlay">
+                        <div className="hud-cd-sweep" style={{ height: `${cdRatio * 100}%` }} />
+                        <span className="hud-cd-text">{formatSec(cdMs)}</span>
                       </div>
                     )}
-                  </div>
-                )}
+                  </button>
+                </div>
+              );
+            })}
 
-                <button
-                  type="button"
-                  className={`hud-spell-slot ${isTargeting ? 'targeting' : ''} ${
-                    notEnoughMana ? 'no-mana' : ''
-                  }`}
-                  style={{ '--spell-color': spell.vfxColor } as React.CSSProperties}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleCastOrTargetSpell(spell);
-                  }}
+            <div className="hud-hotbar-divider" />
+
+            {/* Quick Potions: Vitalidade (5), Éter (6), Elixir (7) */}
+            {QUICK_POTIONS.map((pot) => {
+              const qty = inventoryQtyById.get(pot.itemId) ?? 0;
+              return (
+                <div
+                  key={pot.itemId}
+                  className="hud-spell-slot-wrap"
+                  onMouseEnter={() => setHoveredPotionId(pot.itemId)}
+                  onMouseLeave={() =>
+                    setHoveredPotionId((curr) => (curr === pot.itemId ? null : curr))
+                  }
                 >
-                  <span className="hud-slot-key">{idx + 1}</span>
-                  <span className={`hud-slot-cost ${notEnoughMana ? 'insufficient' : ''}`}>
-                    {spell.manaCost}
-                  </span>
-                  <span className="hud-spell-icon">{renderElementIcon(spell.element, 16)}</span>
-                  <span className="hud-spell-short-name">{getShortSpellLabel(spell.name)}</span>
-
-                  {cdMs > 0 && (
-                    <div className="hud-cd-overlay">
-                      <div className="hud-cd-sweep" style={{ height: `${cdRatio * 100}%` }} />
-                      <span className="hud-cd-text">{formatSec(cdMs)}</span>
-                    </div>
-                  )}
-                </button>
-              </div>
-            );
-          })}
-
-          <div className="hud-hotbar-divider" />
-
-          {/* Quick Potions: Vitalidade (5), Éter (6), Elixir (7) */}
-          {QUICK_POTIONS.map((pot) => {
-            const qty = inventoryQtyById.get(pot.itemId) ?? 0;
-            const itemDef = itemById.get(pot.itemId);
-            const showTip = hoveredPotionId === pot.itemId;
-            return (
-              <div
-                key={pot.itemId}
-                className="hud-spell-slot-wrap"
-                onMouseEnter={() => setHoveredPotionId(pot.itemId)}
-                onMouseLeave={() =>
-                  setHoveredPotionId((curr) => (curr === pot.itemId ? null : curr))
-                }
-              >
-                {showTip && itemDef && (
-                  <div className="hud-tooltip">
-                    <div className="hud-tooltip-title">
-                      <span>{itemDef.name}</span>
-                      <span style={{ fontSize: 11, color: '#ecd08a' }}>×{qty}</span>
-                    </div>
-                    <div className="hud-tooltip-desc">{itemDef.description}</div>
-                  </div>
-                )}
-
-                <button
-                  type="button"
-                  className={`hud-spell-slot potion ${qty === 0 ? 'empty' : ''}`}
-                  style={{ '--spell-color': pot.color } as React.CSSProperties}
-                  disabled={qty === 0}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (qty > 0) {
-                      onSendCommand({ type: 'use_item', itemId: pot.itemId });
-                    }
-                  }}
-                >
-                  <span className="hud-slot-key">{pot.keyLabel}</span>
-                  <span className="hud-slot-cost" style={{ color: '#ecd08a' }}>
-                    ×{qty}
-                  </span>
-                  <span className="hud-spell-icon">
-                    <FlaskConical size={15} />
-                  </span>
-                  <span className="hud-spell-short-name">{pot.shortName}</span>
-                </button>
-              </div>
-            );
-          })}
+                  <button
+                    type="button"
+                    className={`hud-spell-slot potion ${qty === 0 ? 'empty' : ''}`}
+                    style={{ '--spell-color': pot.color } as React.CSSProperties}
+                    disabled={qty === 0}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (qty > 0) {
+                        onSendCommand({ type: 'use_item', itemId: pot.itemId });
+                      }
+                    }}
+                  >
+                    <span className="hud-slot-key">{pot.keyLabel}</span>
+                    <span className="hud-slot-cost" style={{ color: '#ecd08a' }}>
+                      ×{qty}
+                    </span>
+                    <span className="hud-spell-icon">
+                      <FlaskConical size={15} />
+                    </span>
+                    <span className="hud-spell-short-name">{pot.shortName}</span>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
 

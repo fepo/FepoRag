@@ -7,7 +7,9 @@ export type StudioDepartmentId =
   | 'ui-designer'
   | 'game-designer'
   | 'qa-engineer'
-  | 'ops-watcher';
+  | 'ops-watcher'
+  | 'repo-auditor'
+  | 'ux-reviewer';
 
 export type ModelTier = 'flash_lite' | 'flash' | 'pro';
 export type DecisionSource = 'jev' | 'deterministic' | 'fallback';
@@ -127,6 +129,37 @@ export interface DirectorMessageClassification {
   source: DecisionSource;
 }
 
+export interface ProgressChangeEvent {
+  kind:
+    | 'task_started'
+    | 'task_review'
+    | 'task_done'
+    | 'department_stalled'
+    | 'milestone_progress'
+    | 'dispatch_sent';
+  departmentId: StudioDepartmentId;
+  taskId?: string;
+  title: string;
+  detail?: string;
+}
+
+export interface ProgressReportGateInput {
+  milestone: string;
+  events: ProgressChangeEvent[];
+  minutesSinceLastReport: number;
+  activeDepartmentsCount: number;
+  completedOrReviewTasksCount: number;
+  totalTasksCount: number;
+}
+
+export interface ProgressReportGateDecision {
+  shouldReport: boolean;
+  usefulnessScore: number;
+  urgency: 'low' | 'normal' | 'high';
+  source: DecisionSource;
+  reason: string;
+}
+
 function normalizePath(p: string): string {
   return p.replace(/\\/g, '/').replace(/^\.\//, '');
 }
@@ -168,16 +201,49 @@ export function splitMarkdownBlocks(
   return blocks;
 }
 
+function isDocumentationOnlyTask(task: RouteTaskInput): boolean {
+  const blob = `${task.title} ${task.description ?? ''} ${(task.acceptanceCriteria ?? []).join(' ')}`.toLowerCase();
+  const hasDocSignal =
+    /\b(doc|docs|documenta[cç][aã]o|readme|changelog|guia|manual|markdown|\.md|memory\.md|retrospectives\.md|atualizar doc)\b/.test(
+      blob,
+    );
+  const hasHeavyCodeSignal =
+    /\b(implementar|shader|three\.js|game-core|20 hz|tick loop|combate|netcode|refator|engine|servidor|banco|api|bug|teste unit[aá]rio|zod)\b/.test(
+      blob,
+    );
+  return hasDocSignal && !hasHeavyCodeSignal;
+}
+
 function fallbackRouteTaskModel(task: RouteTaskInput): ModelRoutingDecision {
   const blob = `${task.title} ${task.description ?? ''} ${(task.acceptanceCriteria ?? []).join(' ')}`.toLowerCase();
 
-  if (task.departmentId === 'ops-watcher') {
+  if (isDocumentationOnlyTask(task)) {
+    return {
+      model: 'flash_lite',
+      complexityScore: 0.15,
+      confidence: 0.96,
+      source: 'deterministic',
+      reason: 'Regra do Diretor: atualização de documentação sempre roda no modelo mais barato (flash_lite).',
+    };
+  }
+
+  if (task.departmentId === 'ops-watcher' || task.departmentId === 'repo-auditor') {
     return {
       model: 'flash_lite',
       complexityScore: 0.2,
       confidence: 0.9,
       source: 'deterministic',
-      reason: 'Auditoria operacional do ops-watcher usa tier mínimo.',
+      reason: `Auditoria/fluxo de ${task.departmentId} usa tier mínimo.`,
+    };
+  }
+
+  if (task.departmentId === 'ux-reviewer') {
+    return {
+      model: 'flash',
+      complexityScore: 0.45,
+      confidence: 0.85,
+      source: 'deterministic',
+      reason: 'Revisão ergonômica e visual de UI/UX usa tier equilibrado (flash).',
     };
   }
 
@@ -252,8 +318,12 @@ export async function routeTaskModel(
   client: JevClient,
   task: RouteTaskInput,
 ): Promise<ModelRoutingDecision> {
-  // Pure TS short-circuit ($0) for ops-watcher routine checks
-  if (task.departmentId === 'ops-watcher') {
+  // Pure TS short-circuit ($0) for documentation updates and ops/audit routine checks
+  if (
+    isDocumentationOnlyTask(task) ||
+    task.departmentId === 'ops-watcher' ||
+    task.departmentId === 'repo-auditor'
+  ) {
     return fallbackRouteTaskModel(task);
   }
 
@@ -279,7 +349,7 @@ export async function routeTaskModel(
           'Choose the most cost-effective model tier that can reliably complete this software/game dev task without over-spending tokens.',
           {
             flash_lite:
-              'Trivial updates: status sync, small copy/JSON edits, simple scripts, summaries, lint/hygiene checks.',
+              'ALL documentation updates (README, docs/*.md, guides, changelogs, MEMORY/RETROSPECTIVES) plus trivial updates: status sync, small copy/JSON edits, simple scripts, summaries, lint/hygiene checks.',
             flash:
               'Standard feature work: UI components, validated JSON game content, unit tests, standard CRUD or tooling.',
             pro:
@@ -701,6 +771,9 @@ function guessDepartmentFromText(text: string): StudioDepartmentId | 'none' {
     return 'game-designer';
   if (/\b(nora|qa-engineer|qa|teste|higiene|valida)\b/.test(lower)) return 'qa-engineer';
   if (/\b(cronos|ops-watcher|backlog|fila|dispatch)\b/.test(lower)) return 'ops-watcher';
+  if (/\b(aegis|repo-auditor|auditor|lixo|token|jev)\b/.test(lower)) return 'repo-auditor';
+  if (/\b(iris|ux-reviewer|revis[aã]o visual|ux|contraste|beleza)\b/.test(lower))
+    return 'ux-reviewer';
   return 'none';
 }
 
@@ -835,6 +908,8 @@ export async function classifyDirectorMessage(
             'game-designer': 'Soren — lore, classes, spells, monsters, seals, alchemy, balancing.',
             'qa-engineer': 'Nora — automated tests, schema validation, hygiene checks.',
             'ops-watcher': 'Cronos — backlog flow, scheduling, stalled tasks.',
+            'repo-auditor': 'Aegis — repo audit, zero-waste cleanup, token/JEV optimization.',
+            'ux-reviewer': 'Iris — UI/UX review, contrast, HD-2D visual polish.',
             none: 'No specific department implied.',
           },
         ),
@@ -884,4 +959,505 @@ export async function classifyDirectorMessage(
     client.recordFallback(err instanceof Error ? err.message : String(err));
     return fallbackClassifyDirectorMessage(input);
   }
+}
+
+function fallbackEvaluateProgressReport(
+  input: ProgressReportGateInput,
+): ProgressReportGateDecision {
+  const hasHighSignal = input.events.some(
+    (e) =>
+      e.kind === 'task_review' ||
+      e.kind === 'task_done' ||
+      e.kind === 'department_stalled' ||
+      e.kind === 'milestone_progress',
+  );
+  if (hasHighSignal) {
+    const hasAlert = input.events.some((e) => e.kind === 'department_stalled');
+    return {
+      shouldReport: true,
+      usefulnessScore: hasAlert ? 2.8 : 2.3,
+      urgency: hasAlert ? 'high' : 'normal',
+      source: 'fallback',
+      reason: hasAlert
+        ? 'Alerta de possível travamento relevante para o Diretor.'
+        : 'Entrega em revisão/concluída relevante para relatório do CTO.',
+    };
+  }
+
+  // Batch minor start/dispatch events so the phone isn't spammed every minute
+  const worthBatching = input.events.length >= 2 || input.minutesSinceLastReport >= 15;
+  return {
+    shouldReport: worthBatching,
+    usefulnessScore: worthBatching ? 1.7 : 0.8,
+    urgency: 'low',
+    source: 'fallback',
+    reason: worthBatching
+      ? 'Lote de progressos acumulado atingiu janela útil de relatório.'
+      : 'Mudanças menores aguardando acumular para não gerar spam.',
+  };
+}
+
+/**
+ * Decides whether recent studio progress events are genuinely useful to report to the Director
+ * on Telegram right now (CTO relevance filter powered by Jev System One).
+ */
+export async function evaluateProgressWorthReporting(
+  client: JevClient,
+  input: ProgressReportGateInput,
+): Promise<ProgressReportGateDecision> {
+  if (input.events.length === 0) {
+    return {
+      shouldReport: false,
+      usefulnessScore: 0,
+      urgency: 'low',
+      source: 'deterministic',
+      reason: 'Nenhum evento novo de progresso.',
+    };
+  }
+
+  // Deterministic high-signal triggers ($0): stalled agent or full milestone completion
+  const hasStall = input.events.some((e) => e.kind === 'department_stalled');
+  const milestoneComplete =
+    input.totalTasksCount > 0 && input.completedOrReviewTasksCount >= input.totalTasksCount;
+  if (hasStall || milestoneComplete) {
+    return {
+      shouldReport: true,
+      usefulnessScore: 3,
+      urgency: 'high',
+      source: 'deterministic',
+      reason: hasStall
+        ? 'Agente travado detectado — reporte imediato do CTO.'
+        : 'Todas as tarefas da Milestone chegaram em review/done!',
+    };
+  }
+
+  if (!client.isConfigured()) {
+    client.recordFallback('TYPESAFE_API_KEY ausente (evaluateProgressWorthReporting)');
+    return fallbackEvaluateProgressReport(input);
+  }
+
+  const eventLines = input.events.map(
+    (e) => `- [${e.kind}] ${e.departmentId}${e.taskId ? ` (${e.taskId})` : ''}: ${e.title}${e.detail ? ` — ${e.detail}` : ''}`,
+  );
+
+  const state = [
+    `Milestone: ${input.milestone}`,
+    `Progress: ${input.completedOrReviewTasksCount}/${input.totalTasksCount} tasks in review/done | ${input.activeDepartmentsCount} active departments`,
+    `Minutes since last CTO report sent to Director: ${Math.round(input.minutesSinceLastReport)}`,
+    '',
+    'New Progress Events:',
+    ...eventLines,
+  ].join('\n');
+
+  try {
+    const res = await client.systemOne({
+      state,
+      questions: {
+        worth_reporting: noul(
+          'As CTO of a game studio, is this batch of progress updates genuinely useful and meaningful to report to the Game Director on Telegram right now without being spammy?',
+          {
+            true: 'Meaningful game progress (deliverable ready for review, milestone jump, multiple tasks advancing, or blocker).',
+            false: 'Too trivial or too soon after last report; better to wait and batch more progress.',
+          },
+        ),
+        usefulness: score('Rate the executive usefulness of notifying the Game Director now.', [
+          'Noise: internal micro-step, do not ping',
+          'Minor: small update, hold for batching',
+          'Useful: concrete feature/content progress worth a concise CTO summary',
+          'Major: milestone delivery, blocker, or major game capability unlocked',
+        ]),
+      },
+    });
+
+    const pWorth = res.answers.worth_reporting.noul;
+    const usefulness = res.answers.usefulness.score;
+    const shouldReport = pWorth >= 0.62 || usefulness >= 1.8;
+    const urgency: 'low' | 'normal' | 'high' =
+      usefulness >= 2.5 ? 'high' : shouldReport ? 'normal' : 'low';
+
+    return {
+      shouldReport,
+      usefulnessScore: usefulness,
+      urgency,
+      source: 'jev',
+      reason: `Jev CTO gate: worth=${pWorth.toFixed(2)}, utilidade=${usefulness.toFixed(2)}/3.`,
+    };
+  } catch (err) {
+    client.recordFallback(err instanceof Error ? err.message : String(err));
+    return fallbackEvaluateProgressReport(input);
+  }
+}
+
+export interface CodeReviewInput {
+  departmentId: StudioDepartmentId;
+  ownedPaths: string[];
+  restrictedPaths: string[];
+  touchedPaths: string[];
+  summary: string;
+  diffExcerpt?: string;
+}
+
+export interface CodeReviewDecision {
+  verdict: 'approve' | 'request_changes' | 'escalate_director';
+  trafficLight: TrafficLightDecision;
+  deadCodeRisk: number;
+  architectureDriftRisk: number;
+  recommendedReviewer: 'repo-auditor' | 'ux-reviewer' | 'tech-lead';
+  findings: string[];
+  source: DecisionSource;
+  reason: string;
+}
+
+/**
+ * Evaluates a code/content diff for code review & QA gating using Jev System One
+ * (traffic-light ownership + dead-code risk + architectural drift), falling back deterministically.
+ */
+export async function reviewCodeChanges(
+  client: JevClient,
+  input: CodeReviewInput,
+): Promise<CodeReviewDecision> {
+  const trafficLight = await evaluateTrafficLight(client, {
+    departmentId: input.departmentId,
+    ownedPaths: input.ownedPaths,
+    restrictedPaths: input.restrictedPaths,
+    touchedPaths: input.touchedPaths,
+    summary: input.summary,
+    diffExcerpt: input.diffExcerpt,
+  });
+
+  const recommendedReviewer: 'repo-auditor' | 'ux-reviewer' | 'tech-lead' =
+    input.departmentId === 'ui-designer' || input.departmentId === 'art-tech'
+      ? 'ux-reviewer'
+      : trafficLight.light === 'red'
+        ? 'tech-lead'
+        : 'repo-auditor';
+
+  const findings: string[] = [...trafficLight.violations];
+  const diff = input.diffExcerpt ?? '';
+  const hasUnusedMarkers = /\b(TODO_REMOVE|FIXME_DEAD|console\.log\(|debugger\b)/i.test(diff);
+  const touchesCoreWithDom =
+    input.touchedPaths.some((p) => p.includes('packages/game-core/') || p.includes('packages/shared/')) &&
+    /\b(window\.|document\.|localStorage|from ['"]three['"]|from ['"]react['"])/.test(diff);
+
+  if (touchesCoreWithDom) {
+    findings.push('Possível vazamento de DOM/Three.js/React em pacote puro (shared/game-core).');
+  }
+  if (hasUnusedMarkers) {
+    findings.push('Marcadores temporários/debug (console.log/debugger/TODO_REMOVE) encontrados no diff.');
+  }
+
+  if (trafficLight.light === 'red' || touchesCoreWithDom) {
+    return {
+      verdict: touchesCoreWithDom ? 'request_changes' : 'escalate_director',
+      trafficLight,
+      deadCodeRisk: hasUnusedMarkers ? 0.75 : 0.15,
+      architectureDriftRisk: touchesCoreWithDom ? 0.95 : trafficLight.pillarChangeRisk,
+      recommendedReviewer,
+      findings,
+      source: trafficLight.source,
+      reason: touchesCoreWithDom
+        ? 'Bloqueado deterministicamente: vazamento de dependência de browser em pacote puro.'
+        : trafficLight.reason,
+    };
+  }
+
+  if (!client.isConfigured() || !diff.trim()) {
+    if (!client.isConfigured()) {
+      client.recordFallback('TYPESAFE_API_KEY ausente (reviewCodeChanges)');
+    }
+    const deadCodeRisk = hasUnusedMarkers ? 0.72 : 0.12;
+    const verdict = hasUnusedMarkers ? 'request_changes' : 'approve';
+    return {
+      verdict,
+      trafficLight,
+      deadCodeRisk,
+      architectureDriftRisk: trafficLight.pillarChangeRisk,
+      recommendedReviewer,
+      findings,
+      source: client.isConfigured() ? 'deterministic' : 'fallback',
+      reason:
+        verdict === 'approve'
+          ? 'Diff dentro das fronteiras do cargo e sem sinais de lixo/regressão.'
+          : 'Encontrados sinais de código temporário/lixo no diff.',
+    };
+  }
+
+  const state = [
+    `Department: ${input.departmentId}`,
+    `Touched files (${input.touchedPaths.length}): ${input.touchedPaths.slice(0, 25).join(', ')}`,
+    `Summary: ${input.summary}`,
+    '',
+    'Diff excerpt:',
+    diff.slice(0, 5000),
+  ].join('\n');
+
+  try {
+    const res = await client.systemOne({
+      state,
+      questions: {
+        dead_code_risk: noul(
+          'Does this diff introduce unused artifacts, leftover debug code, dead files, or redundant boilerplate?',
+          {
+            true: 'Contains unused exports, temp files, dead branches, or debug leftovers.',
+            false: 'Clean, minimal, purposeful changes following zero-waste hygiene.',
+          },
+        ),
+        architecture_drift: noul(
+          'Does this diff violate clean separation (data-driven JSON content, pure game-core without DOM/Three.js, HUD decoupled from simulation)?',
+          {
+            true: 'Mixes responsibilities, hardcodes game data, or breaks offline-to-online architecture.',
+            false: 'Respects architectural boundaries cleanly.',
+          },
+        ),
+        verdict: choice<'approve' | 'request_changes' | 'escalate_director'>(
+          'Select the best automated code-review verdict for this change.',
+          {
+            approve: 'Clean change ready to move forward.',
+            request_changes: 'Needs cleanup, refactor, or boundary fix by the owning department.',
+            escalate_director: 'Alters gameplay scope, pillars, or requires Game Director sign-off.',
+          },
+        ),
+      },
+    });
+
+    const deadCodeRisk = res.answers.dead_code_risk.noul;
+    const architectureDriftRisk = res.answers.architecture_drift.noul;
+    if (deadCodeRisk >= 0.65) {
+      findings.push(`Jev apontou risco elevado de artefatos/lixo sem uso (${Math.round(deadCodeRisk * 100)}%).`);
+    }
+    if (architectureDriftRisk >= 0.65) {
+      findings.push(`Jev apontou risco de desvio arquitetural (${Math.round(architectureDriftRisk * 100)}%).`);
+    }
+
+    const verdict =
+      architectureDriftRisk >= 0.75
+        ? 'escalate_director'
+        : deadCodeRisk >= 0.7
+          ? 'request_changes'
+          : res.answers.verdict.choice;
+
+    return {
+      verdict,
+      trafficLight,
+      deadCodeRisk,
+      architectureDriftRisk,
+      recommendedReviewer,
+      findings,
+      source: 'jev',
+      reason: `Jev code review: verdict=${verdict}, lixo=${deadCodeRisk.toFixed(2)}, drift=${architectureDriftRisk.toFixed(2)}.`,
+    };
+  } catch (err) {
+    client.recordFallback(err instanceof Error ? err.message : String(err));
+    return {
+      verdict: hasUnusedMarkers ? 'request_changes' : 'approve',
+      trafficLight,
+      deadCodeRisk: hasUnusedMarkers ? 0.72 : 0.15,
+      architectureDriftRisk: trafficLight.pillarChangeRisk,
+      recommendedReviewer,
+      findings,
+      source: 'fallback',
+      reason: 'Fallback local aplicado após erro na chamada Jev de code review.',
+    };
+  }
+}
+
+export interface SprintDepartmentSnapshot {
+  departmentId: StudioDepartmentId;
+  agentName: string;
+  activeTasks: number;
+  reviewTasks: number;
+  doneTasks: number;
+  backlogTasks: number;
+  retrospectiveExcerpt: string;
+}
+
+export interface SprintImprovementInput {
+  milestone: string;
+  departments: SprintDepartmentSnapshot[];
+  readyBacklogTaskIds: string[];
+  stalledTaskIds: string[];
+}
+
+export interface IdentityPromotionCandidate {
+  departmentId: StudioDepartmentId;
+  agentName: string;
+  suggestedRule: string;
+  confidence: number;
+}
+
+export interface SprintImprovementReport {
+  auditedAt: string;
+  milestone: string;
+  healthScore: number;
+  source: DecisionSource;
+  idleDepartments: StudioDepartmentId[];
+  overloadedDepartments: StudioDepartmentId[];
+  identityCandidates: IdentityPromotionCandidate[];
+  nextActions: string[];
+  summary: string;
+}
+
+function extractLessonLines(retroMarkdown: string): string[] {
+  const lessons: string[] = [];
+  for (const line of retroMarkdown.split(/\r?\n/)) {
+    const match = line.match(
+      /^\s*-\s*\*\*(?:Li[cç][aã]o(?:\s+aplicada)?|Ponto de aten[cç][aã]o|Primeira diretriz incorporada):\*\*\s*(.+)$/i,
+    );
+    if (match?.[1]) {
+      const cleaned = match[1].trim();
+      if (cleaned.length >= 16) lessons.push(cleaned);
+    }
+  }
+  return lessons;
+}
+
+/**
+ * Evaluates Sprint health, agent utilization (Zero-Waste lifecycle), and retrospective lessons
+ * eligible for promotion into permanent IDENTITY.md rules via Jev System One.
+ */
+export async function evaluateSprintImprovements(
+  client: JevClient,
+  input: SprintImprovementInput,
+): Promise<SprintImprovementReport> {
+  const auditedAt = new Date().toISOString();
+  const idleDepartments: StudioDepartmentId[] = [];
+  const overloadedDepartments: StudioDepartmentId[] = [];
+  const rawCandidates: Array<{ dept: SprintDepartmentSnapshot; lesson: string }> = [];
+
+  for (const dept of input.departments) {
+    const totalOwned = dept.activeTasks + dept.reviewTasks + dept.doneTasks + dept.backlogTasks;
+    const isWatcher =
+      dept.departmentId === 'ops-watcher' ||
+      dept.departmentId === 'repo-auditor' ||
+      dept.departmentId === 'ux-reviewer';
+    if (totalOwned === 0 && !isWatcher) {
+      idleDepartments.push(dept.departmentId);
+    }
+    if (dept.activeTasks + dept.backlogTasks >= 3) {
+      overloadedDepartments.push(dept.departmentId);
+    }
+    const lessons = extractLessonLines(dept.retrospectiveExcerpt);
+    for (const lesson of lessons.slice(-2)) {
+      rawCandidates.push({ dept, lesson });
+    }
+  }
+
+  const nextActions: string[] = [];
+  if (input.stalledTaskIds.length > 0) {
+    nextActions.push(`Destravar via Agente Pai/Cronos: ${input.stalledTaskIds.join(', ')}.`);
+  }
+  if (input.readyBacklogTaskIds.length > 0) {
+    nextActions.push(`Disparar em paralelo tarefas desbloqueadas: ${input.readyBacklogTaskIds.join(', ')}.`);
+  }
+  const reviewCount = input.departments.reduce((acc, d) => acc + d.reviewTasks, 0);
+  if (reviewCount > 0) {
+    nextActions.push(`Rodar auditoria Aegis/Iris ou aprovação do Diretor nas ${reviewCount} tarefa(s) em review.`);
+  }
+  if (idleDepartments.length > 0) {
+    nextActions.push(`Avaliar utilidade/alocação dos cargos ociosos: ${idleDepartments.join(', ')}.`);
+  }
+
+  let source: DecisionSource = 'deterministic';
+  let healthScore = Math.max(
+    1,
+    Math.min(
+      3,
+      2.6 - input.stalledTaskIds.length * 0.6 - overloadedDepartments.length * 0.25 + (reviewCount > 0 ? 0.2 : 0),
+    ),
+  );
+  const identityCandidates: IdentityPromotionCandidate[] = [];
+
+  if (client.isConfigured() && rawCandidates.length > 0) {
+    const slice = rawCandidates.slice(0, 6);
+    const questions: Record<string, ReturnType<typeof noul> | ReturnType<typeof score>> = {
+      sprint_health: score('Rate the overall operational health of this game studio sprint (0-3).', [
+        'Blocked: major stalls or broken pipeline',
+        'Strained: notable bottlenecks or unreviewed backlog piling up',
+        'Healthy: steady parallel progress with clear next steps',
+        'Peak: crisp flow, zero stalls, strong deliverables',
+      ]),
+    };
+    const stateLines = [
+      `Milestone: ${input.milestone}`,
+      `Ready backlog: ${input.readyBacklogTaskIds.join(', ') || 'none'}`,
+      `Stalled tasks: ${input.stalledTaskIds.join(', ') || 'none'}`,
+      `Tasks in review: ${reviewCount}`,
+      '',
+      'Retrospective lessons to evaluate for permanent IDENTITY.md promotion:',
+    ];
+    slice.forEach((c, idx) => {
+      stateLines.push(`[L${idx}] (${c.dept.departmentId} / ${c.dept.agentName}): ${c.lesson}`);
+      questions[`promote_${idx}`] = noul(
+        `Should lesson [L${idx}] from ${c.dept.agentName} be promoted into a permanent rule in their IDENTITY.md?`,
+        {
+          true: 'Durable, reusable engineering/design rule that prevents recurring mistakes.',
+          false: 'One-off milestone note; keep only in MEMORY.md/RETROSPECTIVES.md.',
+        },
+      );
+    });
+
+    try {
+      const res = await client.systemOne({
+        state: stateLines.join('\n'),
+        questions,
+      });
+      source = 'jev';
+      const healthAns = res.answers.sprint_health;
+      if (healthAns && healthAns.type === 'score') {
+        healthScore = healthAns.score;
+      }
+      slice.forEach((c, idx) => {
+        const ans = res.answers[`promote_${idx}`];
+        if (ans && ans.type === 'noul' && ans.noul >= 0.62) {
+          identityCandidates.push({
+            departmentId: c.dept.departmentId,
+            agentName: c.dept.agentName,
+            suggestedRule: c.lesson,
+            confidence: Number(ans.noul.toFixed(2)),
+          });
+        }
+      });
+    } catch (err) {
+      client.recordFallback(err instanceof Error ? err.message : String(err));
+      source = 'fallback';
+    }
+  }
+
+  if (identityCandidates.length === 0 && rawCandidates.length > 0 && source !== 'jev') {
+    if (!client.isConfigured()) {
+      client.recordFallback('TYPESAFE_API_KEY ausente (evaluateSprintImprovements)');
+      source = 'fallback';
+    }
+    for (const c of rawCandidates) {
+      if (/\b(sempre|nunca|garantir|padronizar|validar|testar)\b/i.test(c.lesson)) {
+        identityCandidates.push({
+          departmentId: c.dept.departmentId,
+          agentName: c.dept.agentName,
+          suggestedRule: c.lesson,
+          confidence: 0.72,
+        });
+      }
+    }
+  }
+
+  const topCandidates = identityCandidates.slice(0, 4);
+  const summary = [
+    `Jev Sprint Review (${source}): saúde ${healthScore.toFixed(1)}/3`,
+    `${topCandidates.length} lição(ões) candidata(s) a regra em IDENTITY.md`,
+    `${input.readyBacklogTaskIds.length} pronta(s) no backlog`,
+    `${input.stalledTaskIds.length} travada(s)`,
+    idleDepartments.length > 0 ? `ociosos: ${idleDepartments.join(', ')}` : 'zero cargos ociosos',
+  ].join(' · ');
+
+  return {
+    auditedAt,
+    milestone: input.milestone,
+    healthScore: Number(healthScore.toFixed(2)),
+    source,
+    idleDepartments,
+    overloadedDepartments,
+    identityCandidates: topCandidates,
+    nextActions,
+    summary,
+  };
 }

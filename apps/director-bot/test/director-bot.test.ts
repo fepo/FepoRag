@@ -336,3 +336,50 @@ test('Cronos protects working departments with recent files but does not block i
     await fs.rm(root, { recursive: true, force: true });
   }
 });
+
+test('FepoBot CTO seeds silently on boot and proactively sends executive report when a task enters review', async () => {
+  const root = await createTempFixture();
+  try {
+    const store = new StudioStore(root);
+    const jev = new JevClient({ apiKey: null });
+    const fakeTg = createFakeTelegram();
+    const bot = new DirectorBotEngine({
+      store,
+      jev,
+      telegram: fakeTg.transport,
+      directorTelegramId: '999001',
+      stateFilePath: path.join(root, '.bot-state.json'),
+    });
+
+    // Boot poll seeds snapshots without spamming old tasks
+    const boot = await bot.pollStudioNotifications();
+    assert.equal(boot.ctoReportSent, false);
+    assert.equal(fakeTg.sent.length, 0);
+
+    // Lyra finishes M1-03 and moves it to review
+    await store.upsertTask({
+      id: 'M1-03',
+      title: 'Montar cena HD-2D com lanternas',
+      departmentId: 'art-tech',
+      status: 'review',
+    });
+
+    const progressPoll = await bot.pollStudioNotifications();
+    assert.equal(progressPoll.ctoReportSent, true);
+    const reportMsg = fakeTg.sent.at(-1);
+    assert.ok(reportMsg);
+    assert.match(reportMsg.text, /RELATÓRIO DO CTO/);
+    assert.match(reportMsg.text, /M1-03/);
+
+    // /cto command works on demand
+    await bot.handleMessage({
+      message_id: 22,
+      from: { id: 999001 },
+      chat: { id: 999001, type: 'private' },
+      text: '/cto',
+    });
+    assert.match(fakeTg.sent.at(-1)?.text ?? '', /RELATÓRIO DO CTO/);
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
