@@ -1,6 +1,6 @@
 # 05 — Sistemas de RPG & Loop de Jogo
 
-> **Status:** Rascunho v1 (baseado nas decisões da Rodada 4).
+> **Status:** Base Oficial v1 (Aprovada pelo Diretor — INB-001). Baseada nas decisões da Rodada 4.
 
 ## 1. Core Loop (Ciclo Principal)
 

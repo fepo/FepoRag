@@ -44,6 +44,21 @@ Cada departamento em `studio/departments/<id>/` possui 3 arquivos vivos:
 | `ui-designer` | **Designer de UI/UX MMORPG & Áudio** | `apps/client/ui/`, `apps/client/audio/`, `apps/client/storage/` | Não altera simulação em `game-core` nem renderizador 3D |
 | `game-designer` | **Game Designer, Lore & Balanceamento** | `packages/content/`, `docs/02-*` a `docs/05-*` | Não altera código da engine; pede novas mecânicas via card no Kanban para `core-engineer` |
 | `qa-engineer` | **QA & Simulação Automatizada** | `tools/`, suítes de testes E2E/integração, relatórios de QA | Reporta bugs no Kanban em vez de maquiar testes para passar |
+| `ops-watcher` | **Cronos — Guardião de Backlog & Fluxo** | `studio/board/tasks.json` (metadados de fluxo), `studio/departments/ops-watcher/` | **Nunca interrompe** executores em foco nem edita código do jogo (`packages/`, `apps/`) |
+| `repo-auditor` | **Aegis — Auditor de Repo, Decisões & Zero-Lixo** | `studio/departments/repo-auditor/`, `docs/reviews/` | Abre faxinas no Kanban ou alertas na Inbox; opera em `flash_lite` + camada Tier 0/JEV |
+| `ux-reviewer` | **Iris — Revisora de UI/UX & Beleza HD-2D** | `studio/departments/ux-reviewer/`, `docs/reviews/` | Audita a UI do jogo, a UI do Estúdio e a estética HD-2D (`flash`), sem sobrescrever código dos donos sem handoff |
+
+### Economia de Tokens, Roteamento de Modelos & Ponte JEV
+Definida em `studio/model-routing.json`:
+- **Tier 0 (Determinístico / JEV — 0 tokens):** validações Zod, detecção de código/arquivos mortos, simulações de balanceamento e avaliações em larga escala via JEV.
+- **Tier 1 (`flash_lite`):** varreduras amplas do repositório (`Aegis`), auditoria de backlog (`Cronos`), checklists e edições mecânicas.
+- **Tier 2 (`flash`):** implementação bem especificada (`Vega`, `Soren`, `Nora`) e revisão de UI/UX (`Iris`).
+- **Tier 3 (`pro`):** arquitetura central (`Orion`), motor de simulação/combate (`Kael`) e renderização HD-2D/shaders (`Lyra`).
+- Todos os agentes podem delegar subtarefas para camadas mais baratas informando explicitamente o `Model` adequado.
+
+### Regra de Agente Pai & Foco Ininterrupto
+- **1 Executor Focado (`departmentId`) + 1 Agente Pai (`parentAgentId`)** em toda tarefa aceita pelo Diretor: o executor trabalha com total autonomia e individualidade sem ser interrompido; o Agente Pai acompanha dependências, revisão e fechamento para nenhuma tarefa se perder.
+- **Cronos (`ops-watcher`)** executa auditorias do Kanban (`studio_audit_backlog`), sinaliza tarefas prontas para iniciar em paralelo e alerta o Agente Pai ou a Inbox se algum item travar.
 
 ---
 

@@ -21,7 +21,12 @@ const departmentIdSchema = z.enum([
   'ui-designer',
   'game-designer',
   'qa-engineer',
+  'ops-watcher',
+  'repo-auditor',
+  'ux-reviewer',
 ]);
+
+const modelTierSchema = z.enum(['flash_lite', 'flash', 'pro']);
 
 function resolveRepoRoot(): string {
   const arg = process.argv.find((a) => a.startsWith('--repo='));
@@ -41,12 +46,21 @@ function resolveUiHtmlPath(): string {
   return path.resolve(__dirname, 'ui/index.html');
 }
 
+/**
+ * --director-mode (ou FEPORAG_DIRECTOR_MODE=1) expõe tools administrativas do Diretor
+ * para clientes MCP autenticados do Diretor (ex.: OpenClaw), mantendo-as ocultas
+ * dos agentes executores no modo padrão.
+ */
+const isDirectorMode =
+  process.argv.includes('--director-mode') || process.env.FEPORAG_DIRECTOR_MODE === '1';
+const directorVisibility: ('model' | 'app')[] = isDirectorMode ? ['model', 'app'] : ['app'];
+
 const repoRoot = resolveRepoRoot();
 const store = new StudioStore(repoRoot);
 
 const server = new McpServer({
   name: 'feporag-studio',
-  version: '0.1.0',
+  version: '0.2.0',
 });
 
 registerAppResource(
@@ -54,7 +68,7 @@ registerAppResource(
   'FepoRag Studio UI',
   APP_URI,
   {
-    description: 'Painel interativo do Diretor para gerenciar os 6 departamentos agênticos do FepoRag.',
+    description: 'Painel interativo do Diretor para gerenciar os 7 departamentos agênticos do FepoRag.',
     mimeType: RESOURCE_MIME_TYPE,
     _meta: {
       ui: {
@@ -83,16 +97,16 @@ registerAppResource(
 );
 
 async function buildStudioSummaryText() {
-  const state = await store.getState();
-  const openInbox = state.inbox.filter((i) => i.status === 'open').length;
-  const pendingShowcases = state.showcases.filter((s) => s.status === 'pending_review').length;
-  const activeTasks = state.tasks.filter((t) => t.status === 'in_progress' || t.status === 'review').length;
+  const summary = await store.getSummaryState();
+  const activeTasks = summary.tasks.filter(
+    (t) => t.status === 'in_progress' || t.status === 'review',
+  ).length;
   const text = [
-    `FepoRag Studio conectado em ${state.repoRoot}`,
-    `Milestone atual: ${state.orgChart.currentMilestone}`,
-    `Departamentos: ${state.orgChart.departments.length} | Tarefas totais: ${state.tasks.length} (${activeTasks} ativas) | Inbox aberta: ${openInbox} | Showcases pendentes: ${pendingShowcases}`,
+    `FepoRag Studio conectado em ${summary.repoRoot}${summary.paused ? ' [PAUSADO]' : ''}`,
+    `Milestone atual: ${summary.currentMilestone}`,
+    `Departamentos: ${summary.departments.length} | Tarefas: ${summary.tasks.length} (${activeTasks} ativas) | Inbox aberta: ${summary.openInbox.length} | Showcases pendentes: ${summary.pendingShowcases.length} | Fila de dispatch: ${summary.pendingDispatches.length}`,
   ].join('\n');
-  return { state, text };
+  return { summary, text };
 }
 
 registerAppTool(
@@ -101,7 +115,7 @@ registerAppTool(
   {
     title: 'FepoRag Studio',
     description:
-      'Abre o painel de comando do FepoRag Studio (escritório dos 6 agentes, Inbox do Diretor, Kanban de Sprints e Vitrine de Showcases).',
+      'Abre o painel de comando do FepoRag Studio (escritório dos agentes, Inbox do Diretor, Kanban de Sprints e Vitrine de Showcases).',
     inputSchema: {
       tab: z
         .enum(['office', 'inbox', 'board', 'showcases'])
@@ -125,7 +139,7 @@ registerAppTool(
     },
   },
   async (args) => {
-    const { state, text } = await buildStudioSummaryText();
+    const [state, { text }] = await Promise.all([store.getState(), buildStudioSummaryText()]);
     return {
       content: [{ type: 'text', text }],
       structuredContent: {
@@ -143,19 +157,49 @@ registerAppTool(
   {
     title: 'Ler estado do estúdio',
     description:
-      'Retorna o estado atualizado do FepoRag Studio (organograma, tarefas do Kanban, Inbox do Diretor, Showcases e documentos de memória dos 6 cargos).',
-    inputSchema: {},
+      'Retorna o estado do FepoRag Studio com economia de tokens. Use scope="summary" (padrão enxuto), scope="department" (docs + tarefas de 1 cargo) ou scope="full" (estado completo da UI).',
+    inputSchema: {
+      scope: z
+        .enum(['summary', 'department', 'full'])
+        .optional()
+        .describe('Escopo do retorno: summary (padrão), department ou full.'),
+      departmentId: departmentIdSchema
+        .optional()
+        .describe('Obrigatório quando scope="department".'),
+    },
     _meta: {
       ui: {
         visibility: ['model', 'app'],
       },
     },
   },
-  async () => {
-    const { state, text } = await buildStudioSummaryText();
+  async (args) => {
+    const scope = args?.scope ?? 'summary';
+    if (scope === 'full') {
+      const [state, { text }] = await Promise.all([store.getState(), buildStudioSummaryText()]);
+      return {
+        content: [{ type: 'text', text }],
+        structuredContent: { ...state },
+      };
+    }
+
+    if (scope === 'department') {
+      const deptId = args?.departmentId ?? 'tech-lead';
+      const scoped = await store.getDepartmentState(deptId);
+      const text = [
+        `Departamento ${scoped.department.agentName} (${scoped.department.id}) — status=${scoped.department.status}, proof=${scoped.liveActivity.proofState}`,
+        `Tarefas vinculadas: ${scoped.tasks.length} | Inbox aberta: ${scoped.openInbox.length} | Showcases pendentes: ${scoped.pendingShowcases.length}`,
+      ].join('\n');
+      return {
+        content: [{ type: 'text', text }],
+        structuredContent: { ...scoped },
+      };
+    }
+
+    const { summary, text } = await buildStudioSummaryText();
     return {
       content: [{ type: 'text', text }],
-      structuredContent: { ...state },
+      structuredContent: { ...summary },
     };
   },
 );
@@ -171,11 +215,17 @@ registerAppTool(
       id: z.string().optional().describe('ID existente (ex.: M1-01) para atualizar, ou omitir para criar novo.'),
       title: z.string().min(2),
       departmentId: departmentIdSchema,
+      parentAgentId: departmentIdSchema
+        .optional()
+        .describe('Agente Pai / Guardião responsável por zelar pela tarefa até fechar.'),
       milestone: z.string().optional(),
       status: z.enum(['backlog', 'in_progress', 'review', 'done']).optional(),
       priority: z.enum(['low', 'medium', 'high']).optional(),
+      acceptedByDirector: z.boolean().optional(),
+      dependsOn: z.array(z.string()).optional(),
       description: z.string().optional(),
       acceptanceCriteria: z.array(z.string()).optional(),
+      includeFullState: z.boolean().optional(),
     },
     _meta: {
       ui: {
@@ -183,9 +233,11 @@ registerAppTool(
       },
     },
   },
-  async (args) => {
+  async ({ includeFullState, ...args }) => {
     const task = await store.upsertTask(args);
-    const state = await store.getState();
+    const structuredContent = includeFullState
+      ? { ...(await store.getState()), lastTaskId: task.id }
+      : { ok: true, lastTaskId: task.id, task };
     return {
       content: [
         {
@@ -193,7 +245,7 @@ registerAppTool(
           text: `Tarefa ${task.id} (${task.title}) salva em ${task.status} para ${task.departmentId}.`,
         },
       ],
-      structuredContent: { ...state, lastTaskId: task.id },
+      structuredContent,
     };
   },
 );
@@ -206,19 +258,22 @@ registerAppTool(
     description: 'Remove uma tarefa do quadro Kanban do estúdio.',
     inputSchema: {
       taskId: z.string().min(1),
+      includeFullState: z.boolean().optional(),
     },
     _meta: {
       ui: {
-        visibility: ['app'],
+        visibility: directorVisibility,
       },
     },
   },
-  async ({ taskId }) => {
-    await store.deleteTask(taskId);
-    const state = await store.getState();
+  async ({ taskId, includeFullState }) => {
+    const deleted = await store.deleteTask(taskId);
+    const structuredContent = includeFullState
+      ? { ...(await store.getState()) }
+      : { ok: deleted, taskId };
     return {
-      content: [{ type: 'text', text: `Tarefa ${taskId} removida.` }],
-      structuredContent: { ...state },
+      content: [{ type: 'text', text: deleted ? `Tarefa ${taskId} removida.` : `Tarefa ${taskId} não encontrada.` }],
+      structuredContent,
     };
   },
 );
@@ -240,6 +295,7 @@ registerAppTool(
         .string()
         .optional()
         .describe('Obrigatório quando type="self-improvement": a regra exata a adicionar em IDENTITY.md se aprovada.'),
+      includeFullState: z.boolean().optional(),
     },
     _meta: {
       ui: {
@@ -247,9 +303,11 @@ registerAppTool(
       },
     },
   },
-  async (args) => {
+  async ({ includeFullState, ...args }) => {
     const item = await store.postInboxItem(args);
-    const state = await store.getState();
+    const structuredContent = includeFullState
+      ? { ...(await store.getState()), lastInboxId: item.id }
+      : { ok: true, lastInboxId: item.id, item };
     return {
       content: [
         {
@@ -257,7 +315,7 @@ registerAppTool(
           text: `Item ${item.id} (${item.type}) enviado por ${item.departmentId} para a Inbox do Diretor.`,
         },
       ],
-      structuredContent: { ...state, lastInboxId: item.id },
+      structuredContent,
     };
   },
 );
@@ -268,29 +326,33 @@ registerAppTool(
   {
     title: 'Resolver item da Inbox do Diretor',
     description:
-      'Responde, aprova ou rejeita um item na Inbox do Diretor. Para propostas self-improvement aprovadas, atualiza automaticamente o IDENTITY.md do departamento.',
+      'Responde, aprova ou rejeita um item na Inbox do Diretor. Para propostas self-improvement aprovadas, atualiza automaticamente o IDENTITY.md do departamento e enfileira dispatch.',
     inputSchema: {
       id: z.string().min(1),
       decision: z.enum(['answered', 'approved', 'rejected']),
       reply: z.string(),
+      enqueueDispatch: z.boolean().optional(),
+      includeFullState: z.boolean().optional(),
     },
     _meta: {
       ui: {
-        visibility: ['app'],
+        visibility: directorVisibility,
       },
     },
   },
-  async (args) => {
-    const { item, identityUpdated } = await store.resolveInboxItem(args);
-    const state = await store.getState();
+  async ({ includeFullState, ...args }) => {
+    const { item, identityUpdated, dispatchItem } = await store.resolveInboxItem(args);
+    const structuredContent = includeFullState
+      ? { ...(await store.getState()), resolvedItem: item, identityUpdated, dispatchItem }
+      : { ok: true, resolvedItem: item, identityUpdated, dispatchItem };
     return {
       content: [
         {
           type: 'text',
-          text: `Item ${item.id} marcado como ${item.status}.${identityUpdated ? ' IDENTITY.md atualizado automaticamente!' : ''}`,
+          text: `Item ${item.id} marcado como ${item.status}.${identityUpdated ? ' IDENTITY.md atualizado automaticamente!' : ''}${dispatchItem ? ` Dispatch ${dispatchItem.id} enfileirado.` : ''}`,
         },
       ],
-      structuredContent: { ...state, resolvedItem: item, identityUpdated },
+      structuredContent,
     };
   },
 );
@@ -308,6 +370,7 @@ registerAppTool(
       summary: z.string().min(5),
       previewFiles: z.array(z.string()).optional(),
       previewUrl: z.string().optional(),
+      includeFullState: z.boolean().optional(),
     },
     _meta: {
       ui: {
@@ -315,12 +378,14 @@ registerAppTool(
       },
     },
   },
-  async (args) => {
+  async ({ includeFullState, ...args }) => {
     const item = await store.postShowcase(args);
-    const state = await store.getState();
+    const structuredContent = includeFullState
+      ? { ...(await store.getState()), lastShowcaseId: item.id }
+      : { ok: true, lastShowcaseId: item.id, item };
     return {
       content: [{ type: 'text', text: `Showcase ${item.id} ("${item.title}") publicado por ${item.departmentId}.` }],
-      structuredContent: { ...state, lastShowcaseId: item.id },
+      structuredContent,
     };
   },
 );
@@ -330,24 +395,33 @@ registerAppTool(
   'director_review_showcase',
   {
     title: 'Avaliar Showcase do Diretor',
-    description: 'Aprova ou solicita ajustes em um Showcase publicado por um departamento.',
+    description: 'Aprova ou solicita ajustes em um Showcase publicado por um departamento e enfileira continuidade para o Cronos.',
     inputSchema: {
       id: z.string().min(1),
       status: z.enum(['pending_review', 'approved', 'changes_requested']),
       feedback: z.string().optional(),
+      enqueueDispatch: z.boolean().optional(),
+      includeFullState: z.boolean().optional(),
     },
     _meta: {
       ui: {
-        visibility: ['app'],
+        visibility: directorVisibility,
       },
     },
   },
-  async (args) => {
-    const item = await store.reviewShowcase(args);
-    const state = await store.getState();
+  async ({ includeFullState, ...args }) => {
+    const { item, dispatchItem } = await store.reviewShowcase(args);
+    const structuredContent = includeFullState
+      ? { ...(await store.getState()), reviewedShowcase: item, dispatchItem }
+      : { ok: true, reviewedShowcase: item, dispatchItem };
     return {
-      content: [{ type: 'text', text: `Showcase ${item.id} atualizado para ${item.status}.` }],
-      structuredContent: { ...state, reviewedShowcase: item },
+      content: [
+        {
+          type: 'text',
+          text: `Showcase ${item.id} atualizado para ${item.status}.${dispatchItem ? ` Dispatch ${dispatchItem.id} enfileirado.` : ''}`,
+        },
+      ],
+      structuredContent,
     };
   },
 );
@@ -370,6 +444,7 @@ registerAppTool(
           lesson: z.string(),
         })
         .optional(),
+      includeFullState: z.boolean().optional(),
     },
     _meta: {
       ui: {
@@ -377,9 +452,11 @@ registerAppTool(
       },
     },
   },
-  async (args) => {
+  async ({ includeFullState, ...args }) => {
     const res = await store.logLearning(args);
-    const state = await store.getState();
+    const structuredContent = includeFullState
+      ? { ...(await store.getState()) }
+      : { ok: true, departmentId: args.departmentId, ...res };
     return {
       content: [
         {
@@ -387,7 +464,7 @@ registerAppTool(
           text: `Aprendizado registrado para ${args.departmentId} (memory=${res.memoryUpdated}, retro=${res.retrospectiveUpdated}).`,
         },
       ],
-      structuredContent: { ...state },
+      structuredContent,
     };
   },
 );
@@ -402,19 +479,22 @@ registerAppTool(
       departmentId: departmentIdSchema,
       doc: z.enum(['identity', 'memory']),
       content: z.string(),
+      includeFullState: z.boolean().optional(),
     },
     _meta: {
       ui: {
-        visibility: ['app'],
+        visibility: directorVisibility,
       },
     },
   },
-  async (args) => {
+  async ({ includeFullState, ...args }) => {
     await store.saveDepartmentDoc(args);
-    const state = await store.getState();
+    const structuredContent = includeFullState
+      ? { ...(await store.getState()) }
+      : { ok: true, departmentId: args.departmentId, doc: args.doc };
     return {
       content: [{ type: 'text', text: `${args.doc} de ${args.departmentId} atualizado pelo Diretor.` }],
-      structuredContent: { ...state },
+      structuredContent,
     };
   },
 );
@@ -424,10 +504,14 @@ registerAppTool(
   'director_set_department_status',
   {
     title: 'Atualizar status operacional do departamento',
-    description: 'Atualiza o status de um departamento (idle, working, waiting_director, reviewing).',
+    description:
+      'Atualiza o status de um departamento (idle, working, waiting_director, reviewing) e opcionalmente vincula o activeConversationId e activeTaskId para prova ao vivo.',
     inputSchema: {
       departmentId: departmentIdSchema,
       status: z.enum(['idle', 'working', 'waiting_director', 'reviewing']),
+      activeConversationId: z.string().nullable().optional(),
+      activeTaskId: z.string().nullable().optional(),
+      includeFullState: z.boolean().optional(),
     },
     _meta: {
       ui: {
@@ -435,12 +519,121 @@ registerAppTool(
       },
     },
   },
-  async ({ departmentId, status }) => {
-    await store.updateDepartmentStatus(departmentId, status);
-    const state = await store.getState();
+  async ({ departmentId, status, activeConversationId, activeTaskId, includeFullState }) => {
+    const extra: { activeConversationId?: string | null; activeTaskId?: string | null } = {};
+    if (activeConversationId !== undefined) extra.activeConversationId = activeConversationId;
+    if (activeTaskId !== undefined) extra.activeTaskId = activeTaskId;
+    await store.updateDepartmentStatus(departmentId, status, extra);
+    const structuredContent = includeFullState
+      ? { ...(await store.getState()) }
+      : { ok: true, departmentId, status, ...extra };
     return {
       content: [{ type: 'text', text: `Status de ${departmentId} atualizado para ${status}.` }],
-      structuredContent: { ...state },
+      structuredContent,
+    };
+  },
+);
+
+registerAppTool(
+  server,
+  'studio_audit_backlog',
+  {
+    title: 'Auditar backlog e fluxo (Cronos)',
+    description:
+      'Inspeciona o Kanban sem interromper agentes em foco: lista tarefas prontas no backlog, protegidas em foco, pendentes de revisão, sem Agente Pai ou travadas.',
+    inputSchema: {
+      staleMinutes: z.number().int().min(5).max(1440).optional(),
+      includeFullState: z.boolean().optional(),
+    },
+    _meta: {
+      ui: {
+        visibility: ['model', 'app'],
+      },
+    },
+  },
+  async ({ staleMinutes, includeFullState }) => {
+    const audit = await store.auditBacklog(staleMinutes ?? 30);
+    const structuredContent = includeFullState
+      ? { ...(await store.getState()), backlogAudit: audit }
+      : { ok: true, backlogAudit: audit };
+    return {
+      content: [{ type: 'text', text: audit.summary }],
+      structuredContent,
+    };
+  },
+);
+
+registerAppTool(
+  server,
+  'studio_dispatch_queue',
+  {
+    title: 'Gerenciar fila de dispatch autônomo (Cronos)',
+    description:
+      'Lista, enfileira, pausa ou retoma a fila de despacho assíncrono em studio/board/dispatch-queue.json usada pelo Director Bot e pelo Cronos.',
+    inputSchema: {
+      action: z.enum(['list', 'enqueue', 'pause', 'resume']),
+      kind: z
+        .enum(['inbox_resolved', 'showcase_reviewed', 'task_ready', 'director_directive', 'task_created'])
+        .optional(),
+      departmentId: departmentIdSchema.optional(),
+      summary: z.string().optional(),
+      taskId: z.string().nullable().optional(),
+      sourceId: z.string().nullable().optional(),
+      preferredModel: modelTierSchema.nullable().optional(),
+      includeFullState: z.boolean().optional(),
+    },
+    _meta: {
+      ui: {
+        visibility: ['model', 'app'],
+      },
+    },
+  },
+  async ({ action, kind, departmentId, summary, taskId, sourceId, preferredModel, includeFullState }) => {
+    if (action === 'pause' || action === 'resume') {
+      const queue = await store.setStudioPaused(action === 'pause');
+      const structuredContent = includeFullState
+        ? { ...(await store.getState()) }
+        : { ok: true, paused: queue.paused, pendingCount: queue.items.filter((i) => i.status === 'pending').length };
+      return {
+        content: [{ type: 'text', text: `Despacho autônomo ${queue.paused ? 'PAUSADO' : 'RETOMADO'}.` }],
+        structuredContent,
+      };
+    }
+
+    if (action === 'enqueue') {
+      if (!departmentId || !summary) {
+        throw new Error('Para action="enqueue", informe departmentId e summary.');
+      }
+      const item = await store.enqueueDispatch({
+        kind: kind ?? 'director_directive',
+        departmentId,
+        summary,
+        taskId: taskId ?? null,
+        sourceId: sourceId ?? null,
+        preferredModel: preferredModel ?? null,
+      });
+      const structuredContent = includeFullState
+        ? { ...(await store.getState()), lastDispatchId: item.id }
+        : { ok: true, item };
+      return {
+        content: [{ type: 'text', text: `Dispatch ${item.id} enfileirado para ${item.departmentId}.` }],
+        structuredContent,
+      };
+    }
+
+    const queue = await store.readDispatchQueue();
+    const pending = queue.items.filter((i) => i.status === 'pending');
+    const structuredContent = includeFullState
+      ? { ...(await store.getState()) }
+      : { ok: true, paused: queue.paused, pending, totalItems: queue.items.length };
+    return {
+      content: [
+        {
+          type: 'text',
+          text: `Fila de dispatch (${queue.paused ? 'PAUSADA' : 'ATIVA'}): ${pending.length} pendente(s) de ${queue.items.length} registradas.`,
+        },
+      ],
+      structuredContent,
     };
   },
 );
@@ -448,7 +641,9 @@ registerAppTool(
 async function main() {
   const transport = new StdioServerTransport();
   await server.connect(transport);
-  console.error(`[feporag-studio] MCP server running on stdio (repoRoot=${repoRoot})`);
+  console.error(
+    `[feporag-studio] MCP server running on stdio (repoRoot=${repoRoot}, directorMode=${isDirectorMode})`,
+  );
 }
 
 main().catch((err) => {

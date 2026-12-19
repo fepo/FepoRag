@@ -1,0 +1,27 @@
+{
+  "name": "@feporag/content",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./index.mjs",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.mjs"
+    },
+    "./houses.json": "./houses.json",
+    "./classes.json": "./classes.json",
+    "./spells.json": "./spells.json",
+    "./monsters.json": "./monsters.json",
+    "./seals.json": "./seals.json",
+    "./items.json": "./items.json",
+    "./maps.json": "./maps.json"
+  },
+  "scripts": {
+    "validate": "node ./scripts/validate.mjs"
+  },
+  "dependencies": {
+    "@feporag/shared": "*"
+  }
+}

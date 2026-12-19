@@ -1,83 +1,130 @@
 {
-  "updatedAt": "2026-12-19T08:30:00-03:00",
+  "updatedAt": "2026-12-19T12:04:07.003Z",
   "tasks": [
     {
       "id": "M1-01",
       "title": "Inicializar monorepo TypeScript + schemas Zod em packages/shared",
       "departmentId": "tech-lead",
+      "parentAgentId": "ops-watcher",
       "milestone": "Milestone 1",
-      "status": "backlog",
+      "status": "review",
       "priority": "high",
+      "acceptedByDirector": true,
+      "dependsOn": [],
+      "lastHeartbeatAt": "2026-12-19T11:49:30.960Z",
       "description": "Configurar workspaces npm, tsconfig estrito, contratos GameTransport, comandos de entrada (MoveIntent, CastSpell) e schemas Zod para classes, feitiços e mapas.",
       "acceptanceCriteria": [
         "npm run typecheck passa sem erros",
         "Interface GameTransport e snapshots definidos em packages/shared"
-      ]
+      ],
+      "updatedAt": "2026-12-19T11:49:30.960Z"
     },
     {
       "id": "M1-02",
       "title": "Implementar tick loop 20 Hz + movimento WASD/clique no game-core",
       "departmentId": "core-engineer",
+      "parentAgentId": "tech-lead",
       "milestone": "Milestone 1",
-      "status": "backlog",
+      "status": "review",
       "priority": "high",
-      "description": "Criar simulação autoritativa pura com InProcessTransport, movimentação suave WASD e clique no chão com colisão de mapa e transição de portal.",
+      "acceptedByDirector": true,
+      "dependsOn": [
+        "M1-01"
+      ],
+      "lastHeartbeatAt": "2026-12-19T11:50:09.004Z",
+      "description": "Motor autoritativo puro implementado em packages/game-core com tick fixo 20 Hz, movimento híbrido WASD+clique, colisão AABB, portais, 5 atributos, barra de cast escalada por DES, combos elementais, escudos+reflect, Selos orientados a eventos, familiares com IA, ataques telegrafados, save/load serializável e InProcessTransport.",
       "acceptanceCriteria": [
         "Simulação roda 100% sem DOM/Three.js",
-        "Testes unitários cobrem movimento, colisão e troca de mapa"
-      ]
+        "Testes unitários cobrem movimento, colisão, troca de mapa, combate, combos, escudos, familiares e InProcessTransport",
+        "npm --workspace=@feporag/game-core run build e run test 100% verdes"
+      ],
+      "updatedAt": "2026-12-19T11:50:09.004Z"
     },
     {
       "id": "M1-03",
       "title": "Montar cena HD-2D inicial (Pátio das Lanternas) com iluminação dinâmica",
       "departmentId": "art-tech",
+      "parentAgentId": "tech-lead",
       "milestone": "Milestone 1",
-      "status": "backlog",
+      "status": "review",
       "priority": "high",
-      "description": "Criar cena Three.js 2.5D com piso/muros em pixel art nítida (NearestFilter), câmera oblíqua estilo RO, sprite billboard 4 direções com shader das 4 Casas e lanternas luminosas.",
+      "acceptedByDirector": true,
+      "dependsOn": [
+        "M1-01"
+      ],
+      "lastHeartbeatAt": "2026-12-19T12:04:07.003Z",
+      "description": "Renderizador HD-2D / 2.5D completo em Three.js e atlas procedural pixel-perfect implementados em apps/client/src/sprites/pixel-art-atlas.ts e apps/client/src/renderer/ (index.ts, map-builder.ts, day-night.ts, vfx-system.ts). Inclui sprites 48x64 estilo Ragnarok em 4 direções com paleta dinâmica das 4 Casas em tempo real, 3 NPCs exclusivos, 2 Familiares, 4 Monstros do Anel 1 (incluindo Mini-Chefe 80x80), construção rica de Pátio das Lanternas e Prados de Dente-de-Leão, ciclo Dia/Crepúsculo/Noite com PointLights reais nas lanternas/fonte/varinha, vitrais luminosos, VFX de combate (círculos rúnicos, telegraphs pulsantes, Cúpula de Égide, dano/crítico/combo flutuante) e dispose() completo. Validado com typecheck, vite build e QA 6/6.",
       "acceptanceCriteria": [
-        "60 FPS estáveis no navegador",
-        "Troca de paleta da capa das 4 Casas visível em tempo real"
-      ]
+        "60 FPS estáveis no navegador sem queda em partículas/iluminação",
+        "Troca de paleta da capa/chapéu das 4 Casas visível em tempo real com celebração visual",
+        "Texturas pixel-perfect (NearestFilter, sem mipmap blur, SRGBColorSpace) nos 2 mapas e em todos os sprites (4 direções, 3 NPCs, 2 Familiares, 4 Monstros do Anel 1)",
+        "Ciclo Dia/Crepúsculo/Noite com lanternas flutuantes, vitrais e brilho da varinha; combate legível (círculos rúnicos, telegraphs, números de dano/crítico/combo, raycasting e dispose() limpo)"
+      ],
+      "updatedAt": "2026-12-19T12:04:07.003Z"
     },
     {
       "id": "M1-04",
       "title": "Criar HUD base MMORPG + seletor de Casa/Classe e save local",
       "departmentId": "ui-designer",
+      "parentAgentId": "tech-lead",
       "milestone": "Milestone 1",
-      "status": "backlog",
+      "status": "review",
       "priority": "medium",
-      "description": "Desenhar barras de HP/SP, hotbar inicial, barra de cast, janela de 5 atributos e salvamento automático em IndexedDB.",
+      "acceptedByDirector": true,
+      "dependsOn": [
+        "M1-01"
+      ],
+      "lastHeartbeatAt": "2026-12-19T12:02:09.028Z",
+      "description": "Implementados os 3 módulos de UI, Áudio e Persistência do cliente em apps/client/src/storage/save-store.ts (IndexedDB com fallback localStorage), apps/client/src/audio/audio-manager.ts (Web Audio API procedural celesta/harpa + SFX elementais/combo/Selo/Level Up) e apps/client/src/ui/HudOverlay.tsx + hud.css (HUD estilo RO clássico-moderno 100% aderente a client-contracts.ts, com isolamento de pointer-events e hotkeys sem conflito com WASD). Validados via tsc estrito (--noUnusedLocals --noUnusedParameters), suíte de verificação runtime com Vite SSR/GameEngine e auditoria Zero-Lixo (3/3 PASS).",
       "acceptanceCriteria": [
-        "UI responsiva e legível sobre iluminação diurna e noturna",
-        "Recarregar a página preserva posição e Casa escolhida"
-      ]
+        "UI responsiva e legível sobre iluminação diurna e noturna (pointer-events isolados sem vazamento de clique para o canvas 3D)",
+        "HUD completa: Placa do Bruxo (HP/Escudo/SP/XP Base/XP Job/relógio Dia-Noite), Alvo Selecionado, Hotbar 1-4 + Cast Bar + Poções rápidas, Log RO e gavetas Casas/Classes, Atributos, 6 Slots/Selos/Alquimia e Save/Áudio",
+        "Recarregar a página preserva posição, Casa, Classe e inventário via IndexedDB (feporag-saves-db/saves/slot-1) com fallback para localStorage e Exportar/Importar JSON",
+        "AudioManager em Web Audio API pura com trilha procedural de celesta/harpa por mapa e SFX de impacto elemental, combo, cura, drop de Selo e Level Up"
+      ],
+      "updatedAt": "2026-12-19T12:02:09.028Z"
     },
     {
       "id": "M1-05",
       "title": "Escrever pacotes JSON iniciais (3 classes, 12 feitiços e 3 monstros do Anel 1)",
       "departmentId": "game-designer",
+      "parentAgentId": "tech-lead",
       "milestone": "Milestone 1",
-      "status": "backlog",
+      "status": "review",
       "priority": "medium",
-      "description": "Definir em packages/content os dados iniciais de Elementalista, Guardião de Égide e Invocador, seus feitiços iniciais e os 3 monstros dos Prados de Dente-de-Leão.",
+      "acceptedByDirector": true,
+      "dependsOn": [
+        "M1-01"
+      ],
+      "lastHeartbeatAt": "2026-12-19T11:46:39.792Z",
+      "description": "Pacote @feporag/content criado com 4 Casas, 6 Classes (3 ativas no Slice 1), 12 feitiços balanceados, 3 monstros + Mini-Chefe Guardião de Musgo Antigo, 4 Selos transformadores, 21 itens (6 slots iniciais + upgrades + fragmentos + reagentes + 3 poções), 3 receitas de Alquimia e 2 mapas conectados. Validador npm run validate:content passou 100%.",
       "acceptanceCriteria": [
         "Todos os JSONs validam 100% contra os schemas Zod",
-        "Cada classe tem 4 feitiços distintos e sinérgicos"
-      ]
+        "Cada classe tem 4 feitiços distintos e sinérgicos",
+        "Referências cruzadas entre classes, feitiços, monstros, selos, itens, receitas e mapas passam sem erros"
+      ],
+      "updatedAt": "2026-12-19T11:46:39.792Z"
     },
     {
       "id": "M1-06",
       "title": "Configurar pipeline de QA (validador de content + testes automatizados)",
       "departmentId": "qa-engineer",
+      "parentAgentId": "ops-watcher",
       "milestone": "Milestone 1",
-      "status": "backlog",
+      "status": "review",
       "priority": "medium",
-      "description": "Criar scripts em tools/ para validar schemas de packages/content, rodar suíte Vitest do game-core e gerar checklist de qualidade por PR.",
+      "acceptedByDirector": true,
+      "dependsOn": [
+        "M1-01"
+      ],
+      "lastHeartbeatAt": "2026-12-19T11:51:29.872Z",
+      "description": "Suíte unificada de QA criada estritamente em tools/qa/ (Node 26 ESM puro, zero dependências externas): run-qa.mjs, check-hygiene.mjs e balance-report.mjs. Validada ponta a ponta (6/6 checks PASS em ~7,9s). Aguardando Orion conectar \"qa\": \"node tools/qa/run-qa.mjs\" no package.json raiz.",
       "acceptanceCriteria": [
-        "Comando único npm run qa valida tipos, schemas e testes",
-        "Relatório claro de qualquer erro de balanceamento ou schema"
-      ]
+        "Comando único npm run qa (node tools/qa/run-qa.mjs) valida typecheck, builds, schemas/referências de content, testes de game-core, auditoria Zero-Lixo/fronteiras e sanidade de balanceamento",
+        "Relatório claro e objetivo de DPS teórico, cast time com DES base, TTK do Anel 1 e checagens de sanidade via node tools/qa/balance-report.mjs",
+        "Auditoria Zero-Lixo e fronteiras arquiteturais (check-hygiene.mjs) bloqueia imports/globais DOM/Three/React em shared/game-core, arquivos temporários e tarefas sem parentAgentId válido"
+      ],
+      "updatedAt": "2026-12-19T11:51:29.872Z"
     }
   ]
 }

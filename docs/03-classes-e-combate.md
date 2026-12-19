@@ -1,6 +1,6 @@
 # 03 — Classes Mágicas, Atributos & Combate
 
-> **Status:** Rascunho v1 (baseado nas decisões da Rodada 2).
+> **Status:** Base Oficial v1 (Aprovada pelo Diretor — INB-001). Baseada nas decisões da Rodada 2.
 
 ## 1. Filosofia de Design
 - **Elenco enxuto, profundo e balanceado:** apenas **5 classes mágicas** principais, cada uma com identidade tática inconfundível e papel claro tanto jogando solo quanto em grupo.

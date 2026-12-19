@@ -1,13 +1,136 @@
 {
-  "updatedAt": "2026-12-19T08:30:00-03:00",
+  "updatedAt": "2026-12-19T12:05:28.946Z",
   "items": [
+    {
+      "id": "SHW-008",
+      "milestone": "Milestone 1",
+      "departmentId": "tech-lead",
+      "title": "🎮 Milestone 1 — Build Jogável Offline do FepoRag HD-2D (localhost:5173)",
+      "summary": "Build jogável completa da Milestone 1 (6/6 QA PASS, 0 erros): Pátio das Lanternas + Prados de Dente-de-Leão em HD-2D/Three.js, ciclo Dia/Noite com lanternas e vitrais, sprites 4 direções com troca ao vivo das 4 Casas, 3 classes jogáveis (Elementalista, Guardião de Égide, Invocador) com 12 feitiços e combos, 3 monstros + Mini-Chefe Guardião de Musgo Antigo, HUD MMORPG arcana, áudio celesta/harpa e save local IndexedDB!",
+      "status": "pending_review",
+      "createdAt": "2026-12-19T12:05:28.946Z",
+      "previewFiles": [
+        "apps/client/src/App.tsx",
+        "apps/client/src/renderer/index.ts",
+        "apps/client/src/ui/HudOverlay.tsx",
+        "packages/game-core/src/simulation/engine.ts"
+      ],
+      "previewUrl": "http://localhost:5173",
+      "directorFeedback": null
+    },
+    {
+      "id": "SHW-007",
+      "milestone": "Milestone 1",
+      "departmentId": "art-tech",
+      "title": "Cena HD-2D & Atlas Pixel-Art — Pátio das Lanternas + Prados de Dente-de-Leão",
+      "summary": "Atlas pixel-art nítido (THREE.NearestFilter + SRGBColorSpace, sem mipmap blur) e motor HD-2D / 2.5D Three.js para o Pátio das Lanternas e Prados de Dente-de-Leão: sprites chibi-anime 48x64 em 4 direções com troca instantânea de paleta das 4 Casas (Brasa-Viva, Coruja-Cinza, Raiz-Funda, Véu-de-Obsidiana), 3 NPCs exclusivos (Mentor Alaric, Mestra Isolde com caldeirão, Curador Vesper com orbe dourado), Familiares (Golem de Quartzo e Corvo de Faísca), 4 Monstros do Anel 1 incluindo o Mini-Chefe Guardião de Musgo Antigo (80x80), ciclo Dia/Crepúsculo/Noite com lanternas flutuantes e vitrais góticos acendendo ao anoitecer, portais giratórios e VFX completos de combate HD-2D.",
+      "status": "pending_review",
+      "createdAt": "2026-12-19T12:04:07.037Z",
+      "previewFiles": [
+        "apps/client/src/sprites/pixel-art-atlas.ts",
+        "apps/client/src/renderer/index.ts",
+        "apps/client/src/renderer/map-builder.ts",
+        "apps/client/src/renderer/day-night.ts",
+        "apps/client/src/renderer/vfx-system.ts"
+      ],
+      "previewUrl": null,
+      "directorFeedback": null
+    },
+    {
+      "id": "SHW-006",
+      "milestone": "Milestone 1",
+      "departmentId": "ui-designer",
+      "title": "M1-04 — HUD MMORPG Arcana, Trilha Celesta/SFX & Save Local (IndexedDB)",
+      "summary": "HUD MMORPG arcana completa (Placa do Bruxo com relógio dia/noite, Alvo Selecionado, Hotbar 1-4 + Poções 5-7, Barra de Cast, gavetas de Casas/Classes, 5 Atributos, Inventário 6 Slots + Selos + Alquimia, Log RO colorido), sintetizador Web Audio (valsa celesta/harpa no Pátio + tema nos Prados + SFX elementais/Level Up) e save local IndexedDB com fallback. 0 erros TS e SSR/hygiene PASS.",
+      "status": "pending_review",
+      "createdAt": "2026-12-19T12:02:45.260Z",
+      "previewFiles": [
+        "apps/client/src/ui/HudOverlay.tsx",
+        "apps/client/src/ui/hud.css",
+        "apps/client/src/audio/audio-manager.ts",
+        "apps/client/src/storage/save-store.ts"
+      ],
+      "previewUrl": null,
+      "directorFeedback": null
+    },
+    {
+      "id": "SHW-005",
+      "milestone": "Milestone 1",
+      "departmentId": "qa-engineer",
+      "title": "M1-06 — Pipeline de QA, Auditoria Zero-Lixo & Simulador de Balanceamento",
+      "summary": "Pipeline completa de QA (npm run qa): 6 gates automatizados (typecheck, build shared+core, validação Zod+referências cruzadas do content, testes unitários 11/11, auditoria Zero-Lixo & fronteiras sem DOM/Three.js e simulador headless de balanceamento do Anel 1). Execução ponta a ponta: 6 passed, 0 failed!",
+      "status": "approved",
+      "createdAt": "2026-12-19T11:52:11.239Z",
+      "previewFiles": [
+        "tools/qa/run-qa.mjs",
+        "tools/qa/check-hygiene.mjs",
+        "tools/qa/balance-report.mjs"
+      ],
+      "previewUrl": null,
+      "directorFeedback": null
+    },
+    {
+      "id": "SHW-004",
+      "milestone": "Milestone 1",
+      "departmentId": "core-engineer",
+      "title": "M1-02 — Motor Autoritativo 20 Hz & InProcessTransport (@feporag/game-core)",
+      "summary": "Motor autoritativo puro 20 Hz (@feporag/game-core, zero DOM/Three.js): movimento híbrido WASD+clique com colisão AABB, portais anti-ping-pong, barra de cast acelerável por DES, combos elementais, escudos+reflexão, familiares com IA, telegraphs de chefe, 6 triggers de Selos, save serializável e InProcessTransport. 11/11 testes passando em 320ms.",
+      "status": "approved",
+      "createdAt": "2026-12-19T11:50:32.068Z",
+      "previewFiles": [
+        "packages/game-core/src/simulation/engine.ts",
+        "packages/game-core/src/simulation/formulas.ts",
+        "packages/game-core/src/transport/in-process-transport.ts",
+        "packages/game-core/src/simulation/engine.test.ts"
+      ],
+      "previewUrl": null,
+      "directorFeedback": null
+    },
+    {
+      "id": "SHW-003",
+      "milestone": "Milestone 1",
+      "departmentId": "tech-lead",
+      "title": "M1-01 — Fundação do Monorepo & Contratos Zod (@feporag/shared)",
+      "summary": "Monorepo npm workspaces + tsconfig estrito sem DOM + pacote @feporag/shared compilado com todos os schemas Zod (Casas, Classes, Feitiços, Monstros, Selos, Itens/Alquimia, Mapas + validador de referências cruzadas), protocolo de comandos/snapshots 20 Hz e interface GameTransport (ponte offline → online).",
+      "status": "approved",
+      "createdAt": "2026-12-19T11:49:30.896Z",
+      "previewFiles": [
+        "package.json",
+        "tsconfig.base.json",
+        "packages/shared/src/primitives.ts",
+        "packages/shared/src/content-schemas.ts",
+        "packages/shared/src/protocol.ts"
+      ],
+      "previewUrl": null,
+      "directorFeedback": null
+    },
+    {
+      "id": "SHW-002",
+      "milestone": "Milestone 1",
+      "departmentId": "game-designer",
+      "title": "M1-05 — Pacote de Conteúdo v1 (Lore, 12 Feitiços, Monstros, Selos e Mapas)",
+      "summary": "Pacote oficial v1 em packages/content/ validado 100% contra os schemas Zod: 4 Casas, 6 Classes (3 ativas no Slice 1), 12 Feitiços calibrados com combos, 3 Monstros + Mini-Chefe Guardião de Musgo Antigo, 4 Selos transformadores, 21 Itens/3 Receitas de Alquimia e 2 Mapas com validação geométrica.",
+      "status": "approved",
+      "createdAt": "2026-12-19T11:47:33.143Z",
+      "previewFiles": [
+        "packages/content/houses.json",
+        "packages/content/classes.json",
+        "packages/content/spells.json",
+        "packages/content/monsters.json",
+        "packages/content/seals.json",
+        "packages/content/items.json",
+        "packages/content/maps.json"
+      ],
+      "previewUrl": null,
+      "directorFeedback": null
+    },
     {
       "id": "SHW-001",
       "milestone": "Milestone 0",
       "departmentId": "tech-lead",
       "title": "Prospecto Completo do FepoRag & Constituição do Estúdio",
       "summary": "Concluímos as 6 rodadas de design do jogo (Lore, 5 Classes Mágicas, Arte HD-2D, Sistemas/Selos, Arquitetura Web TypeScript) + operação da empresa agêntica em 8 documentos versionados no GitHub.",
-      "status": "pending_review",
+      "status": "approved",
       "createdAt": "2026-12-19T08:30:00-03:00",
       "previewFiles": [
         "README.md",

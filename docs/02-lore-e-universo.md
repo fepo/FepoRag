@@ -1,6 +1,6 @@
 # 02 — Universo, Lore & Identidade
 
-> **Status:** Rascunho v1 (baseado nas decisões da Rodada 1). Todos os nomes próprios abaixo são propostas iniciais e podem ser ajustados a qualquer momento.
+> **Status:** Base Oficial v1 (Aprovada pelo Diretor — INB-001). Baseada nas decisões da Rodada 1 e validada para o Vertical Slice 1.
 
 ## 1. Diretrizes Aprovadas
 - **Originalidade:** Universo 100% original inspirado na fantasia de escola de magia (liberdade criativa total, zero risco de direitos autorais).

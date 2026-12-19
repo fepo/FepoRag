@@ -1,9 +1,10 @@
 {
   "studioName": "FepoRag Studio",
   "director": "Felipe",
-  "currentMilestone": "Milestone 0 — Prospecto & Estúdio Concluídos (Pronto para Milestone 1)",
+  "currentMilestone": "Milestone 1 — Fundação Técnica & Pátio HD-2D",
   "autonomyMode": "sprints-with-traffic-light",
   "selfImprovementMode": "controlled-director-approval",
+  "modelRoutingPolicy": "studio/model-routing.json",
   "departments": [
     {
       "id": "tech-lead",
@@ -11,7 +12,13 @@
       "title": "Arquiteto & Tech Lead",
       "emoji": "🏛️",
       "color": "#6366f1",
-      "status": "idle",
+      "status": "reviewing",
+      "defaultModelTier": "pro",
+      "delegatesTo": [
+        "tier0_jev_deterministic",
+        "flash_lite",
+        "flash"
+      ],
       "mission": "Garantir arquitetura limpa (monorepo TS, servidor local embutido, contratos Zod), desbloquear handoffs entre áreas e coordenar Sprints/Milestones.",
       "ownedPaths": [
         "packages/shared/",
@@ -22,8 +29,8 @@
         "studio/board/"
       ],
       "restrictedPaths": [
-        "apps/client/renderer/",
-        "apps/client/ui/",
+        "apps/client/src/renderer/",
+        "apps/client/src/ui/",
         "packages/content/"
       ]
     },
@@ -34,6 +41,13 @@
       "emoji": "⚔️",
       "color": "#ef4444",
       "status": "idle",
+      "activeConversationId": "36f12721-efca-42f0-8f4c-44b50cd3872d",
+      "activeTaskId": "M1-02",
+      "defaultModelTier": "pro",
+      "delegatesTo": [
+        "tier0_jev_deterministic",
+        "flash"
+      ],
       "mission": "Construir e manter o motor autoritativo puro em packages/game-core (20 Hz, movimento WASD+clique, barra de cast, combos elementais, escudos, IA e InProcessTransport).",
       "ownedPaths": [
         "packages/game-core/"
@@ -49,11 +63,18 @@
       "title": "Artista Técnica HD-2D & Pixel Art",
       "emoji": "✨",
       "color": "#f59e0b",
-      "status": "idle",
+      "status": "reviewing",
+      "activeConversationId": "64dba43d-e66f-416f-91f7-f8d1d2f7879b",
+      "activeTaskId": "M1-03",
+      "defaultModelTier": "pro",
+      "delegatesTo": [
+        "tier0_jev_deterministic",
+        "flash"
+      ],
       "mission": "Dar beleza e atmosfera HD-2D ao FepoRag: cenários 3D pixel-perfect em Three.js, sprites 2D modulares das 4 Casas, ciclo dia/noite, lanternas, partículas e bloom.",
       "ownedPaths": [
-        "apps/client/renderer/",
-        "apps/client/sprites/",
+        "apps/client/src/renderer/",
+        "apps/client/src/sprites/",
         "apps/client/assets/",
         "tools/art/"
       ],
@@ -68,16 +89,23 @@
       "title": "Designer de UI/UX MMORPG & Áudio",
       "emoji": "🎛️",
       "color": "#06b6d4",
-      "status": "idle",
+      "status": "reviewing",
+      "activeConversationId": "016a68ae-9da9-4927-9a4f-64c5651b859d",
+      "activeTaskId": "M1-04",
+      "defaultModelTier": "flash",
+      "delegatesTo": [
+        "tier0_jev_deterministic",
+        "flash_lite"
+      ],
       "mission": "Criar HUD tátil e nostálgica estilo RO moderno (hotbars, cast bar, 6 slots, Selos, atributos, diálogos), trilha/SFX dinâmicos e persistência offline IndexedDB.",
       "ownedPaths": [
-        "apps/client/ui/",
-        "apps/client/audio/",
-        "apps/client/storage/"
+        "apps/client/src/ui/",
+        "apps/client/src/audio/",
+        "apps/client/src/storage/"
       ],
       "restrictedPaths": [
         "packages/game-core/",
-        "apps/client/renderer/"
+        "apps/client/src/renderer/"
       ]
     },
     {
@@ -86,7 +114,14 @@
       "title": "Game Designer, Lore & Balanceamento",
       "emoji": "📜",
       "color": "#a855f7",
-      "status": "idle",
+      "status": "reviewing",
+      "activeConversationId": "82c549a7-5ddf-404c-a4c3-1bb4596f0071",
+      "activeTaskId": "M1-05",
+      "defaultModelTier": "flash",
+      "delegatesTo": [
+        "tier0_jev_deterministic",
+        "flash_lite"
+      ],
       "mission": "Escrever a alma e os números do mundo em JSON validado: Colégio de Véspera, 4 Casas, 5 classes mágicas, feitiços, monstros, Selos, Alquimia e curvas de progressão.",
       "ownedPaths": [
         "packages/content/",
@@ -105,14 +140,86 @@
       "title": "QA & Simulação Automatizada",
       "emoji": "🛡️",
       "color": "#10b981",
-      "status": "idle",
-      "mission": "Proteger a qualidade: validação de schemas, testes automatizados do game-core, simulador headless de DPS/balanceamento e inspeção visual das builds antes da main.",
+      "status": "reviewing",
+      "activeConversationId": "2d16bab1-47d9-4941-b8f7-8640df66389d",
+      "activeTaskId": "M1-06",
+      "defaultModelTier": "flash",
+      "delegatesTo": [
+        "tier0_jev_deterministic",
+        "flash_lite"
+      ],
+      "mission": "Proteger a qualidade: validação de schemas, testes automatizados do game-core, simulador headless de DPS/balanceamento e inspeção das builds antes da main.",
       "ownedPaths": [
         "tools/",
         "tests/"
       ],
       "restrictedPaths": [
         "packages/content/"
+      ]
+    },
+    {
+      "id": "ops-watcher",
+      "agentName": "Cronos",
+      "title": "Guardião de Backlog & Fluxo",
+      "emoji": "⏱️",
+      "color": "#ec4899",
+      "status": "idle",
+      "defaultModelTier": "flash_lite",
+      "delegatesTo": [
+        "tier0_jev_deterministic"
+      ],
+      "mission": "Revisar o backlog e o fluxo paralelo sem interromper agentes em foco, garantir que toda tarefa tenha um Agente Pai e que nenhuma tarefa aceita pelo Diretor fique travada ou perdida.",
+      "ownedPaths": [
+        "studio/board/tasks.json",
+        "studio/departments/ops-watcher/"
+      ],
+      "restrictedPaths": [
+        "packages/",
+        "apps/"
+      ]
+    },
+    {
+      "id": "repo-auditor",
+      "agentName": "Aegis",
+      "title": "Auditor de Repo, Decisões & Zero-Lixo",
+      "emoji": "🔍",
+      "color": "#8b5cf6",
+      "status": "idle",
+      "defaultModelTier": "flash_lite",
+      "delegatesTo": [
+        "tier0_jev_deterministic",
+        "flash"
+      ],
+      "mission": "Revisar o repositório inteiro de forma autônoma, caçar artefatos/código/dependências sem uso, validar decisões contra o Prospecto e operar a camada de economia de tokens/JEV.",
+      "ownedPaths": [
+        "studio/departments/repo-auditor/",
+        "docs/reviews/"
+      ],
+      "restrictedPaths": [
+        "packages/",
+        "apps/"
+      ]
+    },
+    {
+      "id": "ux-reviewer",
+      "agentName": "Iris",
+      "title": "Revisora de UI/UX & Beleza HD-2D",
+      "emoji": "👁️",
+      "color": "#14b8a6",
+      "status": "idle",
+      "defaultModelTier": "flash",
+      "delegatesTo": [
+        "tier0_jev_deterministic",
+        "flash_lite"
+      ],
+      "mission": "Revisar continuamente a UI do jogo (apps/client), a UI do Estúdio (apps/studio-mcp) e o visual HD-2D, eliminando fluxos confusos, quebras de contraste e inconsistências visuais.",
+      "ownedPaths": [
+        "studio/departments/ux-reviewer/",
+        "docs/reviews/"
+      ],
+      "restrictedPaths": [
+        "packages/game-core/",
+        "packages/shared/"
       ]
     }
   ]

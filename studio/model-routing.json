@@ -1,0 +1,64 @@
+{
+  "version": "1.0",
+  "philosophy": "Usar o menor custo computacional capaz de acertar com segurança. Decisões em larga escala e varreduras repetitivas rodam primeiro em scripts determinísticos/JEV (0 tokens) ou flash_lite; modelos pesados (pro) ficam reservados para arquitetura central, motores complexos e decisões estratégicas.",
+  "tiers": [
+    {
+      "id": "tier0_jev_deterministic",
+      "label": "Tier 0 — JEV / Determinístico (0 tokens)",
+      "model": null,
+      "useFor": [
+        "Validação de schemas Zod e referências cruzadas",
+        "Varredura de arquivos órfãos, exports não usados e imports proibidos",
+        "Simulação headless de balanceamento e testes unitários",
+        "Triagem/decisões em larga escala via motor JEV local"
+      ]
+    },
+    {
+      "id": "tier1_flash_lite",
+      "label": "Tier 1 — flash_lite (Ultra-econômico / Larga escala)",
+      "model": "flash_lite",
+      "useFor": [
+        "Auditoria periódica de backlog (Cronos)",
+        "Varredura ampla de artefatos sem uso, docs desatualizados e limpeza de repo (Aegis)",
+        "Classificação, resumos, checklists e pequenas edições mecânicas"
+      ]
+    },
+    {
+      "id": "tier2_flash",
+      "label": "Tier 2 — flash (Equilibrado / Execução rápida)",
+      "model": "flash",
+      "useFor": [
+        "Implementação de UI/CSS bem especificada (Vega)",
+        "Revisão ergonômica de UI/UX e inspeção no navegador (Iris)",
+        "Autoria de conteúdo JSON seguindo schemas prontos (Soren)",
+        "Criação de testes automatizados e relatórios QA (Nora)"
+      ]
+    },
+    {
+      "id": "tier3_pro",
+      "label": "Tier 3 — pro (Raciocínio pesado / Alta criticidade)",
+      "model": "pro",
+      "useFor": [
+        "Arquitetura do monorepo, contratos de rede e revisão de decisões estruturais (Orion)",
+        "Simulação autoritativa, física/colisão, combate e netcode (Kael)",
+        "Renderização HD-2D, shaders customizados e direção artística técnica (Lyra)",
+        "Resolução de bugs complexos que falharam em Tier 1/2"
+      ]
+    }
+  ],
+  "jevIntegration": {
+    "status": "ready_to_connect",
+    "purpose": "Motor plugável para avaliações e decisões em larga escala com economia extrema de tokens antes de escalar para LLMs.",
+    "hookPoints": [
+      "pre_dispatch_triage",
+      "bulk_repo_cleanup_scoring",
+      "content_balance_batch_eval",
+      "decision_consistency_check"
+    ]
+  },
+  "delegationRules": [
+    "Nenhum agente Tier 3 (pro) deve gastar tokens em varredura repetitiva de arquivos ou checagem mecânica — delegue para Tier 0 (scripts/JEV) ou subagente Tier 1 (flash_lite).",
+    "Se uma tarefa em Tier 1 (flash_lite) apresentar ambiguidade arquitetural ou falhar 2 tentativas, escale automaticamente para Tier 2 (flash) ou Tier 3 (pro).",
+    "Ao invocar subagentes via invoke_subagent, sempre informe o campo Model compatível com o tier da subtarefa (flash_lite, flash ou pro)."
+  ]
+}

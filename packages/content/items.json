@@ -1,0 +1,307 @@
+{
+  "version": "1.0.0",
+  "items": [
+    {
+      "id": "varinha_de_freixo",
+      "name": "Varinha de Freixo de Véspera",
+      "category": "equipment",
+      "rarity": "common",
+      "description": "Varinha escolar entregue aos calouros do Colégio de Véspera. Leve, responsiva e com encaixe para um Selo.",
+      "slot": "main_focus",
+      "sealSlots": 1,
+      "magicPower": 8,
+      "defense": 0,
+      "castSpeedBonus": 0.05,
+      "statBonuses": {
+        "int": 1
+      }
+    },
+    {
+      "id": "cajado_musgo_rutilante",
+      "name": "Cajado de Musgo Rutilante",
+      "category": "equipment",
+      "rarity": "rare",
+      "description": "Galho petrificado envolto em musgo etéreo caído do Guardião Antigo. Sustenta dois Selos e amplifica conjurações elementais e barreiras.",
+      "slot": "main_focus",
+      "sealSlots": 2,
+      "magicPower": 16,
+      "defense": 4,
+      "castSpeedBonus": 0.08,
+      "statBonuses": {
+        "int": 2,
+        "vig": 2
+      }
+    },
+    {
+      "id": "grimorio_de_vespera",
+      "name": "Grimório de Bolso do Pátio",
+      "category": "equipment",
+      "rarity": "common",
+      "description": "Manual encadernado em couro claro com anotações de runas elementais e selos protetores básicos.",
+      "slot": "off_focus",
+      "sealSlots": 1,
+      "magicPower": 5,
+      "defense": 3,
+      "castSpeedBonus": 0,
+      "statBonuses": {
+        "sab": 1
+      }
+    },
+    {
+      "id": "orbe_orvalho_cristalino",
+      "name": "Orbe de Orvalho Cristalino",
+      "category": "equipment",
+      "rarity": "uncommon",
+      "description": "Esfera translúcida formada pelas escamas frias de um Sapo de Cristal. Conduz feitiços com brilho intenso.",
+      "slot": "off_focus",
+      "sealSlots": 1,
+      "magicPower": 10,
+      "defense": 3,
+      "castSpeedBonus": 0.04,
+      "statBonuses": {
+        "int": 2
+      }
+    },
+    {
+      "id": "capa_do_colegio",
+      "name": "Capa do Colégio de Véspera",
+      "category": "equipment",
+      "rarity": "common",
+      "description": "Tecido encantado que assume automaticamente o brasão e a paleta da sua Casa após a Cerimônia.",
+      "slot": "cloak",
+      "sealSlots": 1,
+      "magicPower": 0,
+      "defense": 6,
+      "castSpeedBonus": 0,
+      "statBonuses": {
+        "vig": 1
+      }
+    },
+    {
+      "id": "boina_de_aprendiz",
+      "name": "Chapéu Pontudo de Aprendiz",
+      "category": "equipment",
+      "rarity": "common",
+      "description": "Chapéu tradicional de feltro com fivela de latão, símbolo orgulhoso dos estudantes do Anel 0.",
+      "slot": "hat",
+      "sealSlots": 1,
+      "magicPower": 0,
+      "defense": 3,
+      "castSpeedBonus": 0.03,
+      "statBonuses": {
+        "des": 1
+      }
+    },
+    {
+      "id": "chapeu_dente_de_leao",
+      "name": "Coroa de Dente-de-Leão Luminosa",
+      "category": "equipment",
+      "rarity": "uncommon",
+      "description": "Adorno encantado que solta pequenas sementes douradas ao correr pelos Prados. Adorado por colecionadores.",
+      "slot": "hat",
+      "sealSlots": 1,
+      "magicPower": 2,
+      "defense": 4,
+      "castSpeedBonus": 0.05,
+      "statBonuses": {
+        "sor": 2,
+        "des": 1
+      }
+    },
+    {
+      "id": "anel_de_cobre_runico",
+      "name": "Anel de Cobre Rúnico",
+      "category": "equipment",
+      "rarity": "common",
+      "description": "Aliança gravada na oficina do Colégio para estabilizar o fluxo de Éter durante as primeiras expedições.",
+      "slot": "accessory_1",
+      "sealSlots": 1,
+      "magicPower": 3,
+      "defense": 1,
+      "castSpeedBonus": 0,
+      "statBonuses": {
+        "sab": 1
+      }
+    },
+    {
+      "id": "anel_seiva_viva",
+      "name": "Anel de Seiva Viva",
+      "category": "equipment",
+      "rarity": "uncommon",
+      "description": "Raiz entrelaçada em bronze que pulsa suavemente com vigor natural, fortalecendo conjuradores e familiares.",
+      "slot": "accessory_1",
+      "sealSlots": 1,
+      "magicPower": 4,
+      "defense": 3,
+      "castSpeedBonus": 0,
+      "statBonuses": {
+        "vig": 2,
+        "sab": 1
+      }
+    },
+    {
+      "id": "broche_da_lanterna",
+      "name": "Broche da Lanterna Flutuante",
+      "category": "equipment",
+      "rarity": "common",
+      "description": "Pequeno pingente âmbar abençoado pelos guardiões do Pátio. Emite um calor sereno ao cair da noite.",
+      "slot": "accessory_2",
+      "sealSlots": 1,
+      "magicPower": 2,
+      "defense": 2,
+      "castSpeedBonus": 0.04,
+      "statBonuses": {
+        "sor": 1
+      }
+    },
+    {
+      "id": "frag_lume_saltitante",
+      "name": "Fragmento de Lume Saltitante",
+      "category": "fragment",
+      "rarity": "common",
+      "description": "Centelha cristalizada deixada por Lumes Saltitantes. Destile 12 unidades com o Curador de Runas para forjar o Selo correspondente."
+    },
+    {
+      "id": "frag_sapo_de_cristal",
+      "name": "Fragmento de Sapo de Cristal",
+      "category": "fragment",
+      "rarity": "uncommon",
+      "description": "Prisma gelado de um Sapo de Cristal. Destile 15 unidades com o Curador de Runas para forjar o Selo correspondente."
+    },
+    {
+      "id": "frag_broto_mandragora",
+      "name": "Fragmento de Broto-Mandrágora",
+      "category": "fragment",
+      "rarity": "uncommon",
+      "description": "Núcleo fibroso pulsante de um Broto-Mandrágora. Destile 16 unidades com o Curador de Runas para forjar o Selo correspondente."
+    },
+    {
+      "id": "frag_guardiao_musgo",
+      "name": "Fragmento do Guardião de Musgo",
+      "category": "fragment",
+      "rarity": "rare",
+      "description": "Estilhaço rúnico do núcleo do Guardião Antigo. Destile 10 unidades com o Curador de Runas para forjar seu Selo épico."
+    },
+    {
+      "id": "orvalho_eterico",
+      "name": "Orvalho Etérico",
+      "category": "reagent",
+      "rarity": "common",
+      "description": "Gotas luminosas condensadas de Lumes Saltitantes, base universal das poções escolares."
+    },
+    {
+      "id": "escama_cristal_frio",
+      "name": "Escama de Cristal Frio",
+      "category": "reagent",
+      "rarity": "common",
+      "description": "Lasca translúcida coletada de Sapos de Cristal, excelente estabilizadora de Éter líquido."
+    },
+    {
+      "id": "folha_mandragora",
+      "name": "Folha de Mandrágora",
+      "category": "reagent",
+      "rarity": "common",
+      "description": "Erva aromática rica em seiva regenerativa, muito usada na Enfermaria e na Sala de Poções."
+    },
+    {
+      "id": "po_quartzo_arcano",
+      "name": "Pó de Quartzo Arcano",
+      "category": "reagent",
+      "rarity": "uncommon",
+      "description": "Poeira mineral ressonante encontrada em sentinelas de pedra. Acelera reações alquímicas complexas."
+    },
+    {
+      "id": "pocao_vitalidade_menor",
+      "name": "Poção de Vitalidade Menor",
+      "category": "consumable",
+      "rarity": "common",
+      "description": "Infusão rubi preparada na Sala de Poções que restaura 75 pontos de HP imediatamente.",
+      "consumableEffect": {
+        "restoreHp": 75,
+        "restoreMana": 0,
+        "castSpeedBuffPercent": 0,
+        "buffDurationMs": 0
+      }
+    },
+    {
+      "id": "pocao_eter_menor",
+      "name": "Poção de Éter Menor",
+      "category": "consumable",
+      "rarity": "common",
+      "description": "Destilado azul-celeste que repõe 65 pontos de Mana para prolongar expedições nos Prados.",
+      "consumableEffect": {
+        "restoreHp": 0,
+        "restoreMana": 65,
+        "castSpeedBuffPercent": 0,
+        "buffDurationMs": 0
+      }
+    },
+    {
+      "id": "elixir_conjura_veloz",
+      "name": "Elixir de Conjuração Veloz",
+      "category": "consumable",
+      "rarity": "uncommon",
+      "description": "Tônico cintilante que recupera 25 HP e 30 Mana enquanto reduz o tempo de conjuração em 20% por 20 segundos.",
+      "consumableEffect": {
+        "restoreHp": 25,
+        "restoreMana": 30,
+        "castSpeedBuffPercent": 0.2,
+        "buffDurationMs": 20000
+      }
+    }
+  ],
+  "alchemyRecipes": [
+    {
+      "id": "receita_pocao_vitalidade_menor",
+      "name": "Destilar Poção de Vitalidade Menor",
+      "outputItemId": "pocao_vitalidade_menor",
+      "outputQty": 2,
+      "ingredients": [
+        {
+          "itemId": "folha_mandragora",
+          "qty": 2
+        },
+        {
+          "itemId": "orvalho_eterico",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "id": "receita_pocao_eter_menor",
+      "name": "Destilar Poção de Éter Menor",
+      "outputItemId": "pocao_eter_menor",
+      "outputQty": 2,
+      "ingredients": [
+        {
+          "itemId": "escama_cristal_frio",
+          "qty": 2
+        },
+        {
+          "itemId": "orvalho_eterico",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "id": "receita_elixir_conjura_veloz",
+      "name": "Sintetizar Elixir de Conjuração Veloz",
+      "outputItemId": "elixir_conjura_veloz",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "orvalho_eterico",
+          "qty": 2
+        },
+        {
+          "itemId": "escama_cristal_frio",
+          "qty": 1
+        },
+        {
+          "itemId": "po_quartzo_arcano",
+          "qty": 1
+        }
+      ]
+    }
+  ]
+}

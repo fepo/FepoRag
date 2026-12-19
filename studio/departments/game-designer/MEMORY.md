@@ -7,3 +7,6 @@
 - **Progressão:** Ritmo Médio-Tático, 5 atributos (`INT`, `VIG`, `DES`, `SAB`, `SOR`), Selos híbridos (drop raro + fragmentos contra azar) e Alquimia acessível a todos.
 - **Prioridade do Slice 1:** 3 classes jogáveis (Elementalista, Guardião, Invocador), 3 monstros do Anel 1 (*Lume Saltitante*, *Sapo de Cristal*, *Broto-Mandrágora*) + Mini-Chefe (*Guardião de Musgo Antigo*) + 3–5 Selos iniciais impactantes.
 - **Pendência na Inbox (`INB-001`):** aguardando OK final do Felipe sobre os nomes próprios da v1.
+
+### Aprendizado (2026-12-19)
+- INB-001 aprovada pelo Diretor: docs/02, 03 e 05 promovidos para Base Oficial v1. Pacote @feporag/content v1.0.0 criado e validado 100% (4 Casas, 6 Classes com 3 ativas no Slice 1, 12 feitiços, 3 monstros + Mini-Chefe Guardião de Musgo Antigo, 4 Selos onCast/onHit/onBlock/onSummon, 21 itens + 3 receitas de Alquimia, 2 mapas centrados em [-w/2, w/2] alinhados ao game-core).

@@ -3,8 +3,15 @@
 > Um MMORPG **HD-2D / 2.5D** em pixel art detalhada, inspirado na essência clássica de **Ragnarok Online** combinada com um universo original de **escola e alta magia** — construído do zero em parceria com um **estúdio de jogos agêntico**.
 
 ## Estado Atual
-**Milestone 0 — Prospecto Concluído ✅ (Aguardando Revisão & Sinal Verde para Milestone 1)**  
-Todo o desenho de lore, classes, combate, direção de arte, sistemas de RPG, arquitetura técnica e governança dos 6 departamentos agênticos está documentado abaixo, antes de escrevermos a primeira linha de código do jogo.
+**Milestone 1 — Vertical Slice HD-2D Jogável (Em Revisão do Diretor) ✨**  
+Todas as 6 frentes da Milestone 1 (`@feporag/shared`, `@feporag/content`, `@feporag/game-core`, `apps/client` HD-2D + HUD/Áudio/Save, e `tools/qa`) estão implementadas, integradas e validadas pela empresa agêntica **FepoRag Studio**.
+
+### Rodar Localmente (Offline-First)
+```bash
+npm install
+npm run dev      # Abre o FepoRag HD-2D em http://localhost:5173
+npm run qa       # Roda typecheck, builds, schemas Zod, testes, Zero-Lixo e balanceamento
+```
 
 ---
 

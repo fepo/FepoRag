@@ -1,0 +1,53 @@
+{
+  "version": "1.0.0",
+  "houses": [
+    {
+      "id": "brasa-viva",
+      "name": "Brasa-Viva",
+      "motto": "Onde a chama vacila, nossa vontade permanece acesa.",
+      "commonRoom": "Torre da Forja Estelar",
+      "spirit": "Coragem, duelo honrado, proteção aos aliados e ímpeto diante do perigo.",
+      "palette": {
+        "primary": "#9E1B32",
+        "secondary": "#D4A017",
+        "accent": "#FF6B35"
+      }
+    },
+    {
+      "id": "coruja-cinza",
+      "name": "Coruja-Cinza",
+      "motto": "Ver além do espelho é compreender o Éter.",
+      "commonRoom": "Observatório dos Espelhos",
+      "spirit": "Conhecimento arcano, estudo rigoroso de runas, curiosidade e decifração de mistérios.",
+      "palette": {
+        "primary": "#1C2E54",
+        "secondary": "#C0CAD8",
+        "accent": "#60A5FA"
+      }
+    },
+    {
+      "id": "raiz-funda",
+      "name": "Raiz-Funda",
+      "motto": "Mesmo sob a pedra mais fria, a seiva encontra caminho.",
+      "commonRoom": "Estufa Subterrânea das Raízes",
+      "spirit": "Sintonia com a natureza, empatia por criaturas mágicas e resiliência inabalável.",
+      "palette": {
+        "primary": "#2F5D3A",
+        "secondary": "#B07D48",
+        "accent": "#84CC16"
+      }
+    },
+    {
+      "id": "veu-de-obsidiana",
+      "name": "Véu-de-Obsidiana",
+      "motto": "Quem domina a sombra jamais teme a noite.",
+      "commonRoom": "Salão sob o Lago Parado",
+      "spirit": "Ambição lúcida, astúcia tática e ousadia para estudar o que outros selaram.",
+      "palette": {
+        "primary": "#311847",
+        "secondary": "#1FA67A",
+        "accent": "#A855F7"
+      }
+    }
+  ]
+}

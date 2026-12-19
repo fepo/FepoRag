@@ -1,10 +1,10 @@
 {
-  "updatedAt": "2026-12-19T08:30:00-03:00",
+  "updatedAt": "2026-12-19T11:37:47.628Z",
   "items": [
     {
       "id": "INB-001",
       "type": "question",
-      "status": "open",
+      "status": "answered",
       "departmentId": "game-designer",
       "createdAt": "2026-12-19T08:30:00-03:00",
       "title": "Validação dos nomes oficiais de Lore e Classes antes da Milestone 1",
@@ -13,13 +13,13 @@
         "Aprovo os nomes atuais como base oficial da v1",
         "Quero ajustar alguns nomes (vou responder no chat com o Soren)"
       ],
-      "directorReply": null,
-      "resolvedAt": null
+      "directorReply": "Aprovo os nomes atuais como base oficial da v1",
+      "resolvedAt": "2026-12-19T11:37:32.767Z"
     },
     {
       "id": "INB-002",
       "type": "approval",
-      "status": "open",
+      "status": "approved",
       "departmentId": "tech-lead",
       "createdAt": "2026-12-19T08:30:00-03:00",
       "title": "Sinal verde para abrir a Milestone 1 (Fundação Técnica + Pátio HD-2D)",
@@ -28,8 +28,8 @@
         "Aprovado — podem iniciar a Milestone 1!",
         "Aguardar — quero revisar o prospecto e o estúdio primeiro"
       ],
-      "directorReply": null,
-      "resolvedAt": null
+      "directorReply": "Aprovado pelo Diretor.",
+      "resolvedAt": "2026-12-19T11:37:47.628Z"
     }
   ]
 }

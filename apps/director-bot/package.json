@@ -1,0 +1,15 @@
+{
+  "name": "@feporag/director-bot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Remote mobile Director Bot (Telegram) + Cronos Auto-Dispatcher powered by Jev System One and Antigravity ConversationService.",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start:bot": "node dist/bot.js",
+    "cronos:once": "node dist/cronos-dispatcher.js --once",
+    "cronos:dry": "node dist/cronos-dispatcher.js --once --dry-run",
+    "test": "npm run build && node --test test/director-bot.test.ts"
+  }
+}

@@ -1,0 +1,216 @@
+{
+  "version": "1.0.0",
+  "monsters": [
+    {
+      "id": "lume_saltitante",
+      "name": "Lume Saltitante",
+      "ring": 1,
+      "tier": "normal",
+      "level": 1,
+      "element": "light",
+      "aiArchetype": "passive_wander",
+      "description": "Pequena criatura translúcida nascida do excesso de Éter solar nos Prados. Salta alegremente entre dentes-de-leão e só revida quando provocada.",
+      "maxHp": 110,
+      "attackPower": 11,
+      "magicDefense": 2,
+      "moveSpeed": 2.3,
+      "attackRange": 1.6,
+      "attackIntervalMs": 1700,
+      "aggroRadius": 0,
+      "xpBase": 32,
+      "xpJob": 22,
+      "weakTo": ["shadow", "earth"],
+      "resists": ["light"],
+      "sealId": "selo_lume_saltitante",
+      "sealDropChance": 0.04,
+      "fragmentItemId": "frag_lume_saltitante",
+      "drops": [
+        {
+          "itemId": "frag_lume_saltitante",
+          "chance": 0.65,
+          "minQty": 1,
+          "maxQty": 2
+        },
+        {
+          "itemId": "orvalho_eterico",
+          "chance": 0.55,
+          "minQty": 1,
+          "maxQty": 2
+        },
+        {
+          "itemId": "chapeu_dente_de_leao",
+          "chance": 0.06,
+          "minQty": 1,
+          "maxQty": 1
+        }
+      ],
+      "telegraphedAttacks": [],
+      "spriteColor": "#FDE68A"
+    },
+    {
+      "id": "sapo_de_cristal",
+      "name": "Sapo de Cristal",
+      "ring": 1,
+      "tier": "normal",
+      "level": 2,
+      "element": "ice",
+      "aiArchetype": "ranged_caster",
+      "description": "Anfíbio de pele facetada como quartzo gélido que habita as clareiras orvalhadas dos Prados. Dispara gotículas congelantes à distância antes de saltar para trás.",
+      "maxHp": 155,
+      "attackPower": 16,
+      "magicDefense": 4,
+      "moveSpeed": 2.1,
+      "attackRange": 6.5,
+      "attackIntervalMs": 2100,
+      "aggroRadius": 5.5,
+      "xpBase": 48,
+      "xpJob": 34,
+      "weakTo": ["lightning", "fire"],
+      "resists": ["ice"],
+      "sealId": "selo_sapo_de_cristal",
+      "sealDropChance": 0.04,
+      "fragmentItemId": "frag_sapo_de_cristal",
+      "drops": [
+        {
+          "itemId": "frag_sapo_de_cristal",
+          "chance": 0.65,
+          "minQty": 1,
+          "maxQty": 2
+        },
+        {
+          "itemId": "escama_cristal_frio",
+          "chance": 0.5,
+          "minQty": 1,
+          "maxQty": 2
+        },
+        {
+          "itemId": "orbe_orvalho_cristalino",
+          "chance": 0.07,
+          "minQty": 1,
+          "maxQty": 1
+        }
+      ],
+      "telegraphedAttacks": [],
+      "spriteColor": "#38BDF8"
+    },
+    {
+      "id": "broto_mandragora",
+      "name": "Broto-Mandrágora",
+      "ring": 1,
+      "tier": "normal",
+      "level": 3,
+      "element": "earth",
+      "aiArchetype": "territorial_melee",
+      "description": "Raiz desperta de folhagem vibrante que guarda zelosamente os canteiros selvagens dos Prados. Avança com investidas vigorosas sobre aprendizes descuidados.",
+      "maxHp": 210,
+      "attackPower": 21,
+      "magicDefense": 5,
+      "moveSpeed": 2.6,
+      "attackRange": 1.9,
+      "attackIntervalMs": 1600,
+      "aggroRadius": 6.5,
+      "xpBase": 66,
+      "xpJob": 46,
+      "weakTo": ["fire", "ice"],
+      "resists": ["earth", "lightning"],
+      "sealId": "selo_broto_mandragora",
+      "sealDropChance": 0.04,
+      "fragmentItemId": "frag_broto_mandragora",
+      "drops": [
+        {
+          "itemId": "frag_broto_mandragora",
+          "chance": 0.65,
+          "minQty": 1,
+          "maxQty": 2
+        },
+        {
+          "itemId": "folha_mandragora",
+          "chance": 0.6,
+          "minQty": 1,
+          "maxQty": 2
+        },
+        {
+          "itemId": "anel_seiva_viva",
+          "chance": 0.07,
+          "minQty": 1,
+          "maxQty": 1
+        }
+      ],
+      "telegraphedAttacks": [],
+      "spriteColor": "#4ADE80"
+    },
+    {
+      "id": "guardiao_musgo_antigo",
+      "name": "Guardião de Musgo Antigo",
+      "ring": 1,
+      "tier": "miniboss",
+      "level": 5,
+      "element": "earth",
+      "aiArchetype": "boss_pattern",
+      "description": "Sentinela de pedra coberta por musgo luminescente erguida há séculos para proteger os limites do Vale. Uma fissura fria do Véu Partido pulsa em seu núcleo, tornando-o inquieto.",
+      "maxHp": 780,
+      "attackPower": 30,
+      "magicDefense": 9,
+      "moveSpeed": 2.2,
+      "attackRange": 2.5,
+      "attackIntervalMs": 1900,
+      "aggroRadius": 8.5,
+      "xpBase": 260,
+      "xpJob": 185,
+      "weakTo": ["fire", "lightning"],
+      "resists": ["earth", "ice"],
+      "sealId": "selo_guardiao_musgo",
+      "sealDropChance": 0.25,
+      "fragmentItemId": "frag_guardiao_musgo",
+      "drops": [
+        {
+          "itemId": "frag_guardiao_musgo",
+          "chance": 1.0,
+          "minQty": 2,
+          "maxQty": 4
+        },
+        {
+          "itemId": "folha_mandragora",
+          "chance": 0.85,
+          "minQty": 2,
+          "maxQty": 3
+        },
+        {
+          "itemId": "po_quartzo_arcano",
+          "chance": 0.9,
+          "minQty": 2,
+          "maxQty": 3
+        },
+        {
+          "itemId": "cajado_musgo_rutilante",
+          "chance": 0.25,
+          "minQty": 1,
+          "maxQty": 1
+        }
+      ],
+      "telegraphedAttacks": [
+        {
+          "id": "terremoto_de_raizes",
+          "name": "Terremoto de Raízes",
+          "windupMs": 1600,
+          "cooldownMs": 7500,
+          "radius": 4.2,
+          "damage": 52,
+          "element": "earth",
+          "appliesStatus": "slowed"
+        },
+        {
+          "id": "esporos_do_veu",
+          "name": "Pulso de Esporos do Véu",
+          "windupMs": 1850,
+          "cooldownMs": 11000,
+          "radius": 5.5,
+          "damage": 44,
+          "element": "shadow",
+          "appliesStatus": "cursed"
+        }
+      ],
+      "spriteColor": "#15803D"
+    }
+  ]
+}

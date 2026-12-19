@@ -1,0 +1,76 @@
+{
+  "updatedAt": "2026-12-19T12:02:57.594Z",
+  "paused": false,
+  "items": [
+    {
+      "id": "DSP-005",
+      "kind": "showcase_reviewed",
+      "createdAt": "2026-12-19T12:02:44.212Z",
+      "departmentId": "ops-watcher",
+      "taskId": null,
+      "sourceId": "SHW-001",
+      "summary": "Showcase SHW-001 (\"Prospecto Completo do FepoRag & Constituição do Estúdio\") aprovado pelo Diretor. Verificar tarefas destravadas no backlog.",
+      "preferredModel": "flash_lite",
+      "status": "pending",
+      "dispatchedAt": null,
+      "conversationId": null,
+      "note": null
+    },
+    {
+      "id": "DSP-004",
+      "kind": "showcase_reviewed",
+      "createdAt": "2026-12-19T12:02:42.658Z",
+      "departmentId": "ops-watcher",
+      "taskId": null,
+      "sourceId": "SHW-002",
+      "summary": "Showcase SHW-002 (\"M1-05 — Pacote de Conteúdo v1 (Lore, 12 Feitiços, Monstros, Selos e Mapas)\") aprovado pelo Diretor. Verificar tarefas destravadas no backlog.",
+      "preferredModel": "flash_lite",
+      "status": "pending",
+      "dispatchedAt": null,
+      "conversationId": null,
+      "note": null
+    },
+    {
+      "id": "DSP-003",
+      "kind": "showcase_reviewed",
+      "createdAt": "2026-12-19T12:02:40.827Z",
+      "departmentId": "ops-watcher",
+      "taskId": null,
+      "sourceId": "SHW-003",
+      "summary": "Showcase SHW-003 (\"M1-01 — Fundação do Monorepo & Contratos Zod (@feporag/shared)\") aprovado pelo Diretor. Verificar tarefas destravadas no backlog.",
+      "preferredModel": "flash_lite",
+      "status": "pending",
+      "dispatchedAt": null,
+      "conversationId": null,
+      "note": null
+    },
+    {
+      "id": "DSP-002",
+      "kind": "showcase_reviewed",
+      "createdAt": "2026-12-19T12:02:39.002Z",
+      "departmentId": "ops-watcher",
+      "taskId": null,
+      "sourceId": "SHW-004",
+      "summary": "Showcase SHW-004 (\"M1-02 — Motor Autoritativo 20 Hz & InProcessTransport (@feporag/game-core)\") aprovado pelo Diretor. Verificar tarefas destravadas no backlog.",
+      "preferredModel": "flash_lite",
+      "status": "pending",
+      "dispatchedAt": null,
+      "conversationId": null,
+      "note": null
+    },
+    {
+      "id": "DSP-001",
+      "kind": "showcase_reviewed",
+      "createdAt": "2026-12-19T12:02:37.130Z",
+      "departmentId": "ops-watcher",
+      "taskId": null,
+      "sourceId": "SHW-005",
+      "summary": "Showcase SHW-005 (\"M1-06 — Pipeline de QA, Auditoria Zero-Lixo & Simulador de Balanceamento\") aprovado pelo Diretor. Verificar tarefas destravadas no backlog.",
+      "preferredModel": "flash_lite",
+      "status": "pending",
+      "dispatchedAt": null,
+      "conversationId": null,
+      "note": null
+    }
+  ]
+}

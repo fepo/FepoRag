@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   useApp,
   useHostFonts,
@@ -25,9 +25,11 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  BacklogAuditReport,
   DepartmentConfig,
   DepartmentId,
   InboxItem,
+  LiveDepartmentActivity,
   ShowcaseItem,
   StudioState,
   StudioTask,
@@ -45,18 +47,42 @@ const STATUS_LABELS: Record<string, string> = {
   reviewing: 'Em Revisão',
 };
 
-const KANBAN_COLUMNS: { key: TaskStatus; label: string }[] = [
-  { key: 'backlog', label: 'Backlog' },
-  { key: 'in_progress', label: 'Em Andamento' },
-  { key: 'review', label: 'Revisão QA' },
-  { key: 'done', label: 'Concluído' },
+const KANBAN_COLUMNS: { key: TaskStatus; label: string; hint: string }[] = [
+  { key: 'backlog', label: 'Backlog', hint: 'Aguardando início' },
+  { key: 'in_progress', label: 'Em Andamento', hint: 'Agente focado · dúvidas vão à Inbox' },
+  { key: 'review', label: 'Revisão QA', hint: 'Pronta para auditoria ou aprovação' },
+  { key: 'done', label: 'Concluído', hint: 'Entregue e validado' },
 ];
+
+const MODEL_TIER_LABELS: Record<string, string> = {
+  flash_lite: '⚡ flash_lite',
+  flash: '🚀 flash',
+  pro: '🧠 pro',
+};
 
 function toFileUri(repoRoot: string, relativePath: string): string {
   const cleanRoot = repoRoot.replace(/\\/g, '/').replace(/\/$/, '');
   const cleanRel = relativePath.replace(/\\/g, '/').replace(/^\//, '');
   const prefix = cleanRoot.startsWith('/') ? 'file://' : 'file:///';
   return `${prefix}${cleanRoot}/${cleanRel}`;
+}
+
+function toAbsoluteFileUri(absPath: string): string {
+  const clean = absPath.replace(/\\/g, '/');
+  return clean.startsWith('/') ? `file://${clean}` : `file:///${clean}`;
+}
+
+function formatAge(seconds: number | null): string {
+  if (seconds === null) return '—';
+  if (seconds < 60) return `há ${seconds}s`;
+  const mins = Math.floor(seconds / 60);
+  if (mins < 60) return `há ${mins}min`;
+  return `há ${Math.floor(mins / 60)}h`;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  return `${(bytes / 1024).toFixed(1)} KB`;
 }
 
 export default function App() {
@@ -66,6 +92,7 @@ export default function App() {
   const [deptDocTab, setDeptDocTab] = useState<DeptDocTab>('memory');
   const [directiveText, setDirectiveText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [autoRefresh, setAutoRefresh] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
 
   // Department doc editor
@@ -75,6 +102,7 @@ export default function App() {
   // Inbox reply drafts
   const [inboxDrafts, setInboxDrafts] = useState<Record<string, string>>({});
   const [notifyOnResolve, setNotifyOnResolve] = useState(true);
+  const [parallelDispatch, setParallelDispatch] = useState(true);
 
   // Showcase feedback drafts
   const [showcaseDrafts, setShowcaseDrafts] = useState<Record<string, string>>({});
@@ -84,9 +112,11 @@ export default function App() {
   const [showNewTask, setShowNewTask] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskDept, setNewTaskDept] = useState<DepartmentId>('tech-lead');
+  const [newTaskParent, setNewTaskParent] = useState<DepartmentId>('ops-watcher');
   const [newTaskMilestone, setNewTaskMilestone] = useState('Milestone 1');
   const [newTaskPriority, setNewTaskPriority] = useState<TaskPriority>('medium');
   const [newTaskDesc, setNewTaskDesc] = useState('');
+  const [auditReport, setAuditReport] = useState<BacklogAuditReport | null>(null);
 
   const flash = useCallback((msg: string) => {
     setToast(msg);
@@ -105,6 +135,9 @@ export default function App() {
     }
     if (typeof sc.initialDepartmentId === 'string') {
       setSelectedDeptId(sc.initialDepartmentId as DepartmentId);
+    }
+    if (sc.backlogAudit && typeof sc.backlogAudit === 'object') {
+      setAuditReport(sc.backlogAudit as BacklogAuditReport);
     }
   }, []);
 
@@ -130,7 +163,11 @@ export default function App() {
       if (!app) return null;
       setBusy(true);
       try {
-        const res = await app.callServerTool({ name, arguments: args });
+        const uiArgs =
+          name === 'studio_get_state'
+            ? { scope: 'full', ...args }
+            : { includeFullState: true, ...args };
+        const res = await app.callServerTool({ name, arguments: uiArgs });
         applyToolResult(res);
         if (successMsg) flash(successMsg);
         return res;
@@ -167,6 +204,28 @@ export default function App() {
     [app, studio, flash],
   );
 
+  const openAbsoluteFile = useCallback(
+    async (absPath: string, label?: string) => {
+      if (!app) return;
+      const uri = toAbsoluteFileUri(absPath);
+      try {
+        const res = await app.request(
+          {
+            method: 'com.google.antigravity/toggle-aux-pane',
+            params: { tabType: 'fileView', uri },
+          } as unknown as Parameters<typeof app.request>[0],
+          z.object({ isError: z.boolean().optional() }).passthrough(),
+        );
+        if (res?.isError) {
+          flash(`Transcript em: ${label ?? absPath}`);
+        }
+      } catch {
+        flash(`Arquivo em: ${label ?? absPath}`);
+      }
+    },
+    [app, flash],
+  );
+
   const openPreviewUrl = useCallback(
     async (url: string) => {
       if (!app) return;
@@ -189,10 +248,15 @@ export default function App() {
   );
 
   const sendToDepartment = useCallback(
-    async (dept: DepartmentConfig, promptBody: string, target: 'current' | 'new' = 'current') => {
+    async (
+      dept: DepartmentConfig,
+      promptBody: string,
+      target: 'current' | 'new' = 'new',
+      taskId?: string,
+    ): Promise<string | null> => {
       if (!app || !canMessage) {
         flash('Abra o painel lateral em uma conversa do FepoRag para enviar mensagens ao vivo.');
-        return;
+        return null;
       }
       const formatted = [
         `[FepoRag Studio → @${dept.id} | ${dept.agentName} (${dept.title})]`,
@@ -206,24 +270,41 @@ export default function App() {
 
       try {
         if (target === 'new') {
-          await app.sendMessage({
+          const result = (await app.sendMessage({
             role: 'user',
             content: [{ type: 'text', text: formatted }],
             _meta: { 'com.google.antigravity/message': { target: 'new' } },
-          } as Parameters<typeof app.sendMessage>[0]);
-          flash(`Nova conversa iniciada com ${dept.agentName} (${dept.title})!`);
+          } as Parameters<typeof app.sendMessage>[0])) as
+            | { _meta?: Record<string, { conversationId?: string }> }
+            | undefined;
+          const convId =
+            result?._meta?.['com.google.antigravity/message']?.conversationId ?? null;
+          await callTool('director_set_department_status', {
+            departmentId: dept.id,
+            status: 'working',
+            activeConversationId: convId,
+            activeTaskId: taskId ?? dept.activeTaskId ?? null,
+          });
+          flash(
+            convId
+              ? `Chat isolado aberto para ${dept.agentName} (${convId.slice(0, 8)})!`
+              : `Nova conversa paralela iniciada para ${dept.agentName}!`,
+          );
+          return convId;
         } else {
           await app.sendMessage({
             role: 'user',
             content: [{ type: 'text', text: formatted }],
           });
-          flash(`Diretiva enviada para ${dept.agentName} no chat!`);
+          flash(`Diretiva enviada para ${dept.agentName} nesta conversa.`);
+          return null;
         }
       } catch (e) {
         flash(`Não foi possível enviar mensagem: ${e instanceof Error ? e.message : String(e)}`);
+        return null;
       }
     },
-    [app, canMessage, flash],
+    [app, canMessage, callTool, flash],
   );
 
   const attachDeptContext = useCallback(
@@ -265,6 +346,24 @@ export default function App() {
   const selectedDept = deptById.get(selectedDeptId) ?? studio?.orgChart.departments[0];
   const openInboxCount = studio?.inbox.filter((i) => i.status === 'open').length ?? 0;
   const pendingShowcaseCount = studio?.showcases.filter((s) => s.status === 'pending_review').length ?? 0;
+  const hasWorkingDepts = Boolean(
+    studio?.orgChart.departments.some((d) => d.status === 'working'),
+  );
+
+  useEffect(() => {
+    if (!app || !isConnected || !autoRefresh || !hasWorkingDepts) return;
+    const timer = window.setInterval(() => {
+      if (!busy) {
+        void app
+          .callServerTool({ name: 'studio_get_state', arguments: { scope: 'full' } })
+          .then((res) => applyToolResult(res))
+          .catch(() => {
+            // Ignora erro transitório no poll leve
+          });
+      }
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [app, isConnected, autoRefresh, hasWorkingDepts, busy, applyToolResult]);
 
   if (error) {
     return (
@@ -313,7 +412,7 @@ export default function App() {
         await sendToDepartment(
           dept,
           `Decisão do Diretor sobre ${item.id} ("${item.title}"):\nStatus: ${decision.toUpperCase()}\nResposta: ${reply}\n\nProssiga com o plano correspondente.`,
-          'current',
+          parallelDispatch ? 'new' : 'current',
         );
       }
     }
@@ -346,9 +445,12 @@ export default function App() {
       id: task.id,
       title: task.title,
       departmentId: task.departmentId,
+      parentAgentId: task.parentAgentId,
       milestone: task.milestone,
       status: nextStatus,
       priority: task.priority,
+      acceptedByDirector: task.acceptedByDirector ?? true,
+      dependsOn: task.dependsOn ?? [],
       description: task.description,
       acceptanceCriteria: task.acceptanceCriteria,
     });
@@ -357,6 +459,7 @@ export default function App() {
   const handleDispatchTask = async (task: StudioTask) => {
     const dept = deptById.get(task.departmentId);
     if (!dept) return;
+    const parent = task.parentAgentId ? deptById.get(task.parentAgentId) : undefined;
     await handleMoveTask(task, 'in_progress');
     await callTool('director_set_department_status', { departmentId: dept.id, status: 'working' });
     const criteria = task.acceptanceCriteria.length
@@ -364,9 +467,30 @@ export default function App() {
       : '';
     await sendToDepartment(
       dept,
-      `Execute a tarefa ${task.id} (${task.milestone}): "${task.title}".\n\nDescrição: ${task.description}${criteria}\n\nAo finalizar, mova ${task.id} para "review" via studio_upsert_task e publique um Showcase se houver entrega visível.`,
-      'current',
+      `Execute com FOCO TOTAL E ININTERRUPTO a tarefa ${task.id} (${task.milestone}): "${task.title}".\nAgente Pai / Guardião desta tarefa: ${parent ? `${parent.agentName} (@${parent.id})` : 'Orion (@tech-lead)'}.\n\nDescrição: ${task.description}${criteria}\n\nTrabalhe isolado e estritamente nas suas pastas de propriedade para não colidir com outros departamentos rodando em paralelo. Ao finalizar, mova ${task.id} para "review" via studio_upsert_task e publique um Showcase se houver entrega visível.`,
+      parallelDispatch ? 'new' : 'current',
+      task.id,
     );
+  };
+
+  const isTaskReady = (task: StudioTask): boolean => {
+    const deps = task.dependsOn ?? [];
+    return deps.every((depId) => {
+      const depTask = studio.tasks.find((t) => t.id === depId);
+      return !depTask || depTask.status === 'review' || depTask.status === 'done';
+    });
+  };
+
+  const handleDispatchAllBacklogParallel = async () => {
+    const readyBacklog = filteredTasks.filter((t) => t.status === 'backlog' && isTaskReady(t));
+    if (readyBacklog.length === 0) {
+      flash('Nenhuma tarefa desbloqueada no Backlog para disparar agora.');
+      return;
+    }
+    for (const task of readyBacklog) {
+      await handleDispatchTask(task);
+    }
+    flash(`${readyBacklog.length} departamento(s) desbloqueado(s) disparados em paralelo!`);
   };
 
   const handleCreateTask = async (e: React.FormEvent) => {
@@ -377,12 +501,14 @@ export default function App() {
       {
         title: newTaskTitle.trim(),
         departmentId: newTaskDept,
+        parentAgentId: newTaskParent,
         milestone: newTaskMilestone.trim() || 'Milestone 1',
         priority: newTaskPriority,
         status: 'backlog',
+        acceptedByDirector: true,
         description: newTaskDesc.trim(),
       },
-      'Tarefa adicionada ao Kanban!',
+      'Tarefa criada com Agente Pai definido!',
     );
     setNewTaskTitle('');
     setNewTaskDesc('');
@@ -410,6 +536,14 @@ export default function App() {
           </div>
         </div>
         <div className="header-actions">
+          <label className="row" style={{ fontSize: 11.5, color: 'var(--text-2)' }}>
+            <input
+              type="checkbox"
+              checked={autoRefresh}
+              onChange={(e) => setAutoRefresh(e.target.checked)}
+            />
+            Ao vivo (5s)
+          </label>
           <button
             className="btn btn-sm"
             onClick={() => openWorkspaceFile('studio/company-charter.md')}
@@ -420,7 +554,7 @@ export default function App() {
           <button
             className="btn btn-sm"
             disabled={busy}
-            onClick={() => callTool('studio_get_state', {}, 'Estado sincronizado do repositório.')}
+            onClick={() => callTool('studio_get_state', {}, 'Telemetria sincronizada do disco.')}
           >
             <RefreshCw size={13} /> Atualizar
           </button>
@@ -468,6 +602,15 @@ export default function App() {
                 const taskCount = studio.tasks.filter(
                   (t) => t.departmentId === dept.id && t.status !== 'done',
                 ).length;
+                const live: LiveDepartmentActivity | undefined = studio.liveActivity?.[dept.id];
+                const proofLabel =
+                  live?.proofState === 'verified_active'
+                    ? `🟢 AO VIVO ${formatAge(live.lastStepSecondsAgo ?? live.recentFiles[0]?.modifiedSecondsAgo ?? null)}`
+                    : live?.proofState === 'stalled_warning'
+                      ? '⚠️ Sem sinal no disco'
+                      : live?.proofState === 'recent'
+                        ? `🟡 recente ${formatAge(live.lastStepSecondsAgo ?? live.recentFiles[0]?.modifiedSecondsAgo ?? null)}`
+                        : null;
                 return (
                   <button
                     key={dept.id}
@@ -495,8 +638,27 @@ export default function App() {
                       </div>
                       <div className="dept-role">{dept.title}</div>
                       <div style={{ fontSize: 10.5, color: 'var(--text-3)', marginTop: 3 }}>
-                        @{dept.id} · {taskCount} tarefa(s) ativa(s)
+                        @{dept.id} · {taskCount} tarefa(s)
+                        {dept.defaultModelTier ? ` · ${MODEL_TIER_LABELS[dept.defaultModelTier] ?? dept.defaultModelTier}` : ''}
+                        {live && live.transcriptSteps > 0 ? ` · ${live.transcriptSteps}p` : ''}
                       </div>
+                      {proofLabel && (
+                        <div
+                          style={{
+                            fontSize: 10.5,
+                            fontWeight: 700,
+                            marginTop: 3,
+                            color:
+                              live?.proofState === 'verified_active'
+                                ? 'var(--success)'
+                                : live?.proofState === 'stalled_warning'
+                                  ? 'var(--danger)'
+                                  : 'var(--warning)',
+                          }}
+                        >
+                          {proofLabel}
+                        </div>
+                      )}
                     </div>
                   </button>
                 );
@@ -522,6 +684,16 @@ export default function App() {
                       </div>
                       <div style={{ fontSize: 11.5, color: 'var(--text-2)' }}>
                         Departamento: <code>@{selectedDept.id}</code>
+                        {selectedDept.defaultModelTier && (
+                          <>
+                            {' '}
+                            · Tier padrão:{' '}
+                            <strong>
+                              {MODEL_TIER_LABELS[selectedDept.defaultModelTier] ??
+                                selectedDept.defaultModelTier}
+                            </strong>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -544,6 +716,100 @@ export default function App() {
                 </div>
 
                 <p className="mission-text">{selectedDept.mission}</p>
+
+                {(() => {
+                  const live = studio.liveActivity?.[selectedDept.id];
+                  if (!live) return null;
+                  return (
+                    <div
+                      className="directive-box"
+                      style={{
+                        marginBottom: 12,
+                        borderColor:
+                          live.proofState === 'verified_active'
+                            ? 'rgba(34, 197, 94, 0.45)'
+                            : live.proofState === 'stalled_warning'
+                              ? 'rgba(239, 68, 68, 0.45)'
+                              : 'var(--border-1)',
+                      }}
+                    >
+                      <div className="row-between">
+                        <strong style={{ fontSize: 12 }}>
+                          📡 Prova Ao Vivo do Posto (verificado no disco)
+                        </strong>
+                        <span
+                          className={`status-pill ${
+                            live.proofState === 'verified_active'
+                              ? 'working'
+                              : live.proofState === 'stalled_warning'
+                                ? 'waiting_director'
+                                : ''
+                          }`}
+                        >
+                          {live.proofState === 'verified_active'
+                            ? '🟢 ATIVO AGORA'
+                            : live.proofState === 'recent'
+                              ? '🟡 Atividade recente'
+                              : live.proofState === 'stalled_warning'
+                                ? '⚠️ SEM SINAL NO DISCO'
+                                : '⚪ Em repouso'}
+                        </span>
+                      </div>
+
+                      <div className="row-between" style={{ fontSize: 11.5, color: 'var(--text-2)' }}>
+                        <div>
+                          Chat vinculado:{' '}
+                          <code>
+                            {live.conversationId ? live.conversationId.slice(0, 12) : 'nenhum'}
+                          </code>
+                          {selectedDept.activeTaskId ? ` · Tarefa ${selectedDept.activeTaskId}` : ''}
+                          {live.transcriptSteps > 0
+                            ? ` · ${live.transcriptSteps} passos · último ${formatAge(live.lastStepSecondsAgo)}`
+                            : ''}
+                        </div>
+                        {live.transcriptPath && (
+                          <button
+                            className="btn btn-sm"
+                            onClick={() =>
+                              openAbsoluteFile(
+                                live.transcriptPath!,
+                                `Transcript ${selectedDept.agentName}`,
+                              )
+                            }
+                          >
+                            <ExternalLink size={11} /> Abrir Log Ao Vivo
+                          </button>
+                        )}
+                      </div>
+
+                      {live.lastActionSnippet && (
+                        <div style={{ fontSize: 11.5, color: 'var(--text-1)' }}>
+                          <strong>Último passo real:</strong> {live.lastActionSnippet}
+                        </div>
+                      )}
+
+                      {live.recentFiles.length > 0 && (
+                        <div>
+                          <div style={{ fontSize: 11, color: 'var(--text-3)', marginBottom: 4 }}>
+                            Arquivos reais criados/alterados na pasta deste cargo:
+                          </div>
+                          <div className="chip-list">
+                            {live.recentFiles.map((f) => (
+                              <button
+                                key={f.relativePath}
+                                className="chip clickable"
+                                onClick={() => openWorkspaceFile(f.relativePath)}
+                              >
+                                <FileText size={11} /> {f.relativePath} ({formatBytes(f.bytes)} ·{' '}
+                                {formatAge(f.modifiedSecondsAgo)})
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 <div className="directive-box">
                   <div className="row-between">
@@ -571,21 +837,21 @@ export default function App() {
                         className="btn btn-primary"
                         disabled={!directiveText.trim() || busy}
                         onClick={async () => {
-                          await sendToDepartment(selectedDept, directiveText, 'current');
+                          await sendToDepartment(selectedDept, directiveText, 'new');
                           setDirectiveText('');
                         }}
                       >
-                        <Send size={13} /> Enviar nesta conversa
+                        <MessageSquarePlus size={13} /> Disparar em paralelo (nova conversa)
                       </button>
                       <button
                         className="btn"
                         disabled={!directiveText.trim() || busy}
                         onClick={async () => {
-                          await sendToDepartment(selectedDept, directiveText, 'new');
+                          await sendToDepartment(selectedDept, directiveText, 'current');
                           setDirectiveText('');
                         }}
                       >
-                        <MessageSquarePlus size={13} /> Nova conversa dedicada
+                        <Send size={13} /> Enviar nesta conversa
                       </button>
                     </div>
                   ) : (
@@ -751,14 +1017,24 @@ export default function App() {
                 </div>
               </div>
               {canMessage && (
-                <label className="row" style={{ fontSize: 11.5, color: 'var(--text-2)' }}>
-                  <input
-                    type="checkbox"
-                    checked={notifyOnResolve}
-                    onChange={(e) => setNotifyOnResolve(e.target.checked)}
-                  />
-                  Avisar o agente no chat ao responder
-                </label>
+                <div className="row" style={{ gap: 12 }}>
+                  <label className="row" style={{ fontSize: 11.5, color: 'var(--text-2)' }}>
+                    <input
+                      type="checkbox"
+                      checked={notifyOnResolve}
+                      onChange={(e) => setNotifyOnResolve(e.target.checked)}
+                    />
+                    Avisar agente ao responder
+                  </label>
+                  <label className="row" style={{ fontSize: 11.5, color: 'var(--text-2)' }}>
+                    <input
+                      type="checkbox"
+                      checked={parallelDispatch}
+                      onChange={(e) => setParallelDispatch(e.target.checked)}
+                    />
+                    ⚡ Paralelo (nova conversa)
+                  </label>
+                </div>
               )}
             </div>
 
@@ -922,10 +1198,56 @@ export default function App() {
                   ))}
                 </select>
               </div>
-              <button className="btn btn-primary btn-sm" onClick={() => setShowNewTask((v) => !v)}>
-                <Plus size={13} /> Nova Tarefa
-              </button>
+              <div className="row">
+                <button
+                  className="btn btn-sm"
+                  disabled={busy}
+                  onClick={() =>
+                    callTool(
+                      'studio_audit_backlog',
+                      { staleMinutes: 30 },
+                      'Auditoria Cronos concluída!',
+                    )
+                  }
+                  title="Cronos revisa o backlog sem interromper agentes em foco"
+                >
+                  ⏱️ Auditar Backlog (Cronos)
+                </button>
+                {canMessage && (
+                  <>
+                    <label className="row" style={{ fontSize: 11.5, color: 'var(--text-2)' }}>
+                      <input
+                        type="checkbox"
+                        checked={parallelDispatch}
+                        onChange={(e) => setParallelDispatch(e.target.checked)}
+                      />
+                      ⚡ Paralelo
+                    </label>
+                    <button
+                      className="btn btn-sm"
+                      disabled={
+                        busy ||
+                        filteredTasks.filter((t) => t.status === 'backlog' && isTaskReady(t))
+                          .length === 0
+                      }
+                      onClick={handleDispatchAllBacklogParallel}
+                      title="Dispara em paralelo apenas tarefas desbloqueadas do Backlog, sem interromper executores ativos"
+                    >
+                      <Play size={12} /> Rodar Prontas em Paralelo
+                    </button>
+                  </>
+                )}
+                <button className="btn btn-primary btn-sm" onClick={() => setShowNewTask((v) => !v)}>
+                  <Plus size={13} /> Nova Tarefa
+                </button>
+              </div>
             </div>
+
+            {auditReport && (
+              <div className="hint-banner">
+                <strong>⏱️ {auditReport.summary}</strong>
+              </div>
+            )}
 
             {showNewTask && (
               <form className="panel card-stack" onSubmit={handleCreateTask}>
@@ -942,24 +1264,40 @@ export default function App() {
                     className="select"
                     style={{ flex: 1 }}
                     value={newTaskDept}
-                    onChange={(e) => setNewTaskDept(e.target.value as DepartmentId)}
+                    onChange={(e) => {
+                      const val = e.target.value as DepartmentId;
+                      setNewTaskDept(val);
+                      setNewTaskParent(val === 'tech-lead' ? 'ops-watcher' : 'tech-lead');
+                    }}
                   >
                     {studio.orgChart.departments.map((d) => (
                       <option key={d.id} value={d.id}>
-                        {d.emoji} {d.agentName} — {d.title}
+                        Executor: {d.emoji} {d.agentName} ({d.id})
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    className="select"
+                    style={{ flex: 1 }}
+                    value={newTaskParent}
+                    onChange={(e) => setNewTaskParent(e.target.value as DepartmentId)}
+                  >
+                    {studio.orgChart.departments.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        👑 Pai: {d.emoji} {d.agentName} ({d.id})
                       </option>
                     ))}
                   </select>
                   <input
                     className="input"
-                    style={{ width: 140 }}
+                    style={{ width: 130 }}
                     value={newTaskMilestone}
                     onChange={(e) => setNewTaskMilestone(e.target.value)}
                     placeholder="Milestone"
                   />
                   <select
                     className="select"
-                    style={{ width: 120 }}
+                    style={{ width: 110 }}
                     value={newTaskPriority}
                     onChange={(e) => setNewTaskPriority(e.target.value as TaskPriority)}
                   >
@@ -995,7 +1333,12 @@ export default function App() {
                 return (
                   <div key={col.key} className="kanban-col">
                     <div className="kanban-col-title">
-                      <span>{col.label}</span>
+                      <div>
+                        <div>{col.label}</div>
+                        <div style={{ fontSize: 10, fontWeight: 400, color: 'var(--text-3)' }}>
+                          {col.hint}
+                        </div>
+                      </div>
                       <span className="badge">{colTasks.length}</span>
                     </div>
                     {colTasks.length === 0 ? (
@@ -1005,6 +1348,8 @@ export default function App() {
                     ) : (
                       colTasks.map((task) => {
                         const dept = deptById.get(task.departmentId);
+                        const parent = task.parentAgentId ? deptById.get(task.parentAgentId) : undefined;
+                        const ready = isTaskReady(task);
                         return (
                           <div key={task.id} className="task-card">
                             <div className="row-between">
@@ -1016,6 +1361,34 @@ export default function App() {
                               </span>
                             </div>
                             <div className="task-title">{task.title}</div>
+                            <div className="row" style={{ gap: 6, fontSize: 10.5, color: 'var(--text-3)' }}>
+                              <span>
+                                👑 Pai: <strong>{parent?.agentName ?? 'Orion'}</strong>
+                              </span>
+                              {task.status === 'in_progress' && (
+                                <span className="status-pill working">
+                                  {(() => {
+                                    const live = studio.liveActivity?.[task.departmentId];
+                                    if (live?.proofState === 'verified_active') {
+                                      return `🟢 AO VIVO (${live.transcriptSteps}p · ${formatAge(
+                                        live.lastStepSecondsAgo ??
+                                          live.recentFiles[0]?.modifiedSecondsAgo ??
+                                          null,
+                                      )})`;
+                                    }
+                                    if (live?.proofState === 'stalled_warning') {
+                                      return '⚠️ Sem sinal no disco';
+                                    }
+                                    return '🔒 Foco protegido';
+                                  })()}
+                                </span>
+                              )}
+                              {task.status === 'backlog' && (
+                                <span className={`status-pill ${ready ? 'working' : 'waiting_director'}`}>
+                                  {ready ? '✅ Pronta' : `⏳ Dep: ${(task.dependsOn ?? []).join(', ')}`}
+                                </span>
+                              )}
+                            </div>
                             {task.description && <p className="task-desc">{task.description}</p>}
                             <div className="row-between" style={{ marginTop: 2 }}>
                               <select
@@ -1033,15 +1406,99 @@ export default function App() {
                                 ))}
                               </select>
                               <div className="row" style={{ gap: 4 }}>
-                                {canMessage && task.status !== 'done' && (
+                                {canMessage && task.status === 'backlog' && (
                                   <button
                                     className="btn btn-sm btn-primary"
-                                    disabled={busy}
+                                    disabled={busy || !ready}
                                     onClick={() => handleDispatchTask(task)}
-                                    title={`Despachar para ${dept?.agentName}`}
+                                    title={
+                                      ready
+                                        ? `Iniciar em chat isolado para ${dept?.agentName}`
+                                        : `Aguardando: ${(task.dependsOn ?? []).join(', ')}`
+                                    }
                                   >
-                                    <Play size={11} /> Rodar
+                                    <Play size={11} /> Iniciar
                                   </button>
+                                )}
+                                {task.status === 'in_progress' &&
+                                  (() => {
+                                    const live = studio.liveActivity?.[task.departmentId];
+                                    if (live?.proofState === 'stalled_warning' && canMessage) {
+                                      const parentDept =
+                                        (task.parentAgentId && deptById.get(task.parentAgentId)) ||
+                                        deptById.get('ops-watcher');
+                                      return (
+                                        <button
+                                          className="btn btn-sm btn-danger"
+                                          disabled={busy}
+                                          onClick={() => {
+                                            if (!parentDept) return;
+                                            void sendToDepartment(
+                                              parentDept,
+                                              `ALERTA DE TRAVAMENTO: A tarefa ${task.id} ("${task.title}", executor @${task.departmentId}) está marcada como Em Andamento mas sem atividade recente no disco. Verifique o motivo, destrave com o executor ou abra um item na Inbox do Diretor se precisar de decisão humana.`,
+                                              'new',
+                                              task.id,
+                                            );
+                                          }}
+                                          title="Acionar o Agente Pai para destravar ou escalar para a Inbox"
+                                        >
+                                          ⚠️ Acionar Pai
+                                        </button>
+                                      );
+                                    }
+                                    if (live?.transcriptPath) {
+                                      return (
+                                        <button
+                                          className="btn btn-sm"
+                                          onClick={() =>
+                                            openAbsoluteFile(
+                                              live.transcriptPath!,
+                                              `Log ${dept?.agentName ?? task.departmentId}`,
+                                            )
+                                          }
+                                          title="Ver log ao vivo do agente sem interrompê-lo"
+                                        >
+                                          <ExternalLink size={11} /> Ver Log
+                                        </button>
+                                      );
+                                    }
+                                    return null;
+                                  })()}
+                                {task.status === 'review' && (
+                                  <>
+                                    <button
+                                      className="btn btn-sm btn-success"
+                                      disabled={busy}
+                                      onClick={() => handleMoveTask(task, 'done')}
+                                      title="Aprovar e concluir tarefa"
+                                    >
+                                      <Check size={11} /> Aprovar
+                                    </button>
+                                    {canMessage && (
+                                      <button
+                                        className="btn btn-sm"
+                                        disabled={busy}
+                                        onClick={() => {
+                                          const auditorId: DepartmentId =
+                                            task.departmentId === 'ui-designer' ||
+                                            task.departmentId === 'art-tech'
+                                              ? 'ux-reviewer'
+                                              : 'repo-auditor';
+                                          const auditor = deptById.get(auditorId);
+                                          if (!auditor) return;
+                                          void sendToDepartment(
+                                            auditor,
+                                            `Audite a entrega da tarefa ${task.id} ("${task.title}", feita por @${task.departmentId}). Verifique artefatos sem uso, aderência às decisões do Prospecto e qualidade. Se estiver 100%, mova ${task.id} para "done"; se encontrar problema, devolva ao Agente Pai ou poste na Inbox do Diretor.`,
+                                            'new',
+                                            task.id,
+                                          );
+                                        }}
+                                        title="Enviar para auditoria autônoma (Aegis / Iris)"
+                                      >
+                                        🔍 Auditar
+                                      </button>
+                                    )}
+                                  </>
                                 )}
                                 <button
                                   className="btn btn-sm btn-ghost"

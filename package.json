@@ -1,0 +1,27 @@
+{
+  "name": "feporag",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "FepoRag — MMORPG HD-2D em pixel art de alta magia construído com estúdio agêntico.",
+  "workspaces": [
+    "packages/*",
+    "apps/client"
+  ],
+  "scripts": {
+    "build:shared": "npm --workspace=@feporag/shared run build",
+    "build:core": "npm --workspace=@feporag/game-core run build",
+    "build:client": "npm run build:shared && npm run build:core && npm --workspace=@feporag/client run build",
+    "dev": "npm run build:shared && npm run build:core && npm --workspace=@feporag/client run dev",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run build:shared && npm run build:core && npm --workspace=@feporag/game-core run test",
+    "validate:content": "npm run build:shared && npm --workspace=@feporag/content run validate",
+    "qa": "node tools/qa/run-qa.mjs",
+    "qa:balance": "node tools/qa/balance-report.mjs",
+    "qa:hygiene": "node tools/qa/check-hygiene.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3"
+  }
+}

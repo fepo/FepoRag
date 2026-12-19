@@ -1,0 +1,411 @@
+{
+  "version": "1.0.0",
+  "maps": [
+    {
+      "id": "patio_das_lanternas",
+      "name": "Pátio das Lanternas — Colégio de Véspera",
+      "ring": 0,
+      "isSafeZone": true,
+      "width": 36,
+      "height": 32,
+      "defaultSpawn": {
+        "x": 0,
+        "y": 6
+      },
+      "atmosphere": {
+        "theme": "courtyard_magic",
+        "dayNightCycle": true,
+        "groundColor": "#78716C",
+        "ambientColor": "#FFE8B6",
+        "fogDensity": 0.012
+      },
+      "portals": [
+        {
+          "id": "portal_para_prados",
+          "label": "Prados de Dente-de-Leão (Anel 1)",
+          "position": {
+            "x": 0,
+            "y": 13.5
+          },
+          "radius": 2.4,
+          "targetMapId": "prados_dente_de_leao",
+          "targetSpawn": {
+            "x": 0,
+            "y": -19
+          }
+        }
+      ],
+      "npcs": [
+        {
+          "id": "npc_mentor_disciplinas",
+          "name": "Mentor Alaric — Disciplinas",
+          "role": "class_mentor",
+          "position": {
+            "x": -8,
+            "y": -2
+          },
+          "greeting": "Bem-vindo ao Pátio das Lanternas! Escolha sua Disciplina — Elementalista, Guardião de Égide ou Invocador — e honre o Nome de Véspera."
+        },
+        {
+          "id": "npc_mestra_pocoes",
+          "name": "Mestra Isolde — Poções",
+          "role": "alchemist",
+          "position": {
+            "x": 8,
+            "y": -2
+          },
+          "greeting": "Traga-me Orvalho Etérico, Escamas de Cristal ou Folhas de Mandrágora dos Prados e prepararemos poções capazes de salvar sua expedição."
+        },
+        {
+          "id": "npc_curador_runas",
+          "name": "Curador Vesper — Runas e Selos",
+          "role": "seal_curator",
+          "position": {
+            "x": 0,
+            "y": -9
+          },
+          "greeting": "Cada criatura do Vale guarda um Selo capaz de transformar seu estilo de magia. Se a sorte tardar, traga Fragmentos e eu os destilarei para você."
+        }
+      ],
+      "spawnZones": [],
+      "obstacles": [
+        {
+          "id": "fonte_central",
+          "kind": "fountain",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "halfExtents": {
+            "x": 2.2,
+            "y": 2.2
+          }
+        },
+        {
+          "id": "arco_norte",
+          "kind": "archway",
+          "position": {
+            "x": 0,
+            "y": -14
+          },
+          "halfExtents": {
+            "x": 4.5,
+            "y": 1.0
+          }
+        },
+        {
+          "id": "muro_norte_oeste",
+          "kind": "wall",
+          "position": {
+            "x": -11,
+            "y": -15
+          },
+          "halfExtents": {
+            "x": 6.5,
+            "y": 1.0
+          }
+        },
+        {
+          "id": "muro_norte_leste",
+          "kind": "wall",
+          "position": {
+            "x": 11,
+            "y": -15
+          },
+          "halfExtents": {
+            "x": 6.5,
+            "y": 1.0
+          }
+        },
+        {
+          "id": "pilar_noroeste",
+          "kind": "pillar",
+          "position": {
+            "x": -11,
+            "y": -7
+          },
+          "halfExtents": {
+            "x": 1.0,
+            "y": 1.0
+          }
+        },
+        {
+          "id": "pilar_nordeste",
+          "kind": "pillar",
+          "position": {
+            "x": 11,
+            "y": -7
+          },
+          "halfExtents": {
+            "x": 1.0,
+            "y": 1.0
+          }
+        },
+        {
+          "id": "pilar_sudoeste",
+          "kind": "pillar",
+          "position": {
+            "x": -11,
+            "y": 6
+          },
+          "halfExtents": {
+            "x": 1.0,
+            "y": 1.0
+          }
+        },
+        {
+          "id": "pilar_sudeste",
+          "kind": "pillar",
+          "position": {
+            "x": 11,
+            "y": 6
+          },
+          "halfExtents": {
+            "x": 1.0,
+            "y": 1.0
+          }
+        },
+        {
+          "id": "arco_sul_oeste",
+          "kind": "pillar",
+          "position": {
+            "x": -4.5,
+            "y": 13.5
+          },
+          "halfExtents": {
+            "x": 1.2,
+            "y": 1.2
+          }
+        },
+        {
+          "id": "arco_sul_leste",
+          "kind": "pillar",
+          "position": {
+            "x": 4.5,
+            "y": 13.5
+          },
+          "halfExtents": {
+            "x": 1.2,
+            "y": 1.2
+          }
+        }
+      ]
+    },
+    {
+      "id": "prados_dente_de_leao",
+      "name": "Prados de Dente-de-Leão",
+      "ring": 1,
+      "isSafeZone": false,
+      "width": 60,
+      "height": 52,
+      "defaultSpawn": {
+        "x": 0,
+        "y": -19
+      },
+      "atmosphere": {
+        "theme": "meadow_sunny",
+        "dayNightCycle": true,
+        "groundColor": "#5E8C46",
+        "ambientColor": "#FFF3D6",
+        "fogDensity": 0.014
+      },
+      "portals": [
+        {
+          "id": "portal_para_patio",
+          "label": "Portão do Colégio de Véspera",
+          "position": {
+            "x": 0,
+            "y": -23
+          },
+          "radius": 2.4,
+          "targetMapId": "patio_das_lanternas",
+          "targetSpawn": {
+            "x": 0,
+            "y": 10.2
+          }
+        }
+      ],
+      "npcs": [],
+      "spawnZones": [
+        {
+          "id": "zona_lumes_norte",
+          "monsterId": "lume_saltitante",
+          "center": {
+            "x": -12,
+            "y": -9
+          },
+          "radius": 8,
+          "maxCount": 5,
+          "respawnMs": 7000
+        },
+        {
+          "id": "zona_sapos_lagoa",
+          "monsterId": "sapo_de_cristal",
+          "center": {
+            "x": 14,
+            "y": -5
+          },
+          "radius": 8.5,
+          "maxCount": 4,
+          "respawnMs": 9000
+        },
+        {
+          "id": "zona_mandragoras_bosque",
+          "monsterId": "broto_mandragora",
+          "center": {
+            "x": -13,
+            "y": 10
+          },
+          "radius": 8.5,
+          "maxCount": 4,
+          "respawnMs": 11000
+        },
+        {
+          "id": "zona_guardiao_musgo",
+          "monsterId": "guardiao_musgo_antigo",
+          "center": {
+            "x": 12,
+            "y": 14
+          },
+          "radius": 5,
+          "maxCount": 1,
+          "respawnMs": 45000
+        }
+      ],
+      "obstacles": [
+        {
+          "id": "arco_entrada_oeste",
+          "kind": "pillar",
+          "position": {
+            "x": -4.5,
+            "y": -23
+          },
+          "halfExtents": {
+            "x": 1.2,
+            "y": 1.2
+          }
+        },
+        {
+          "id": "arco_entrada_leste",
+          "kind": "pillar",
+          "position": {
+            "x": 4.5,
+            "y": -23
+          },
+          "halfExtents": {
+            "x": 1.2,
+            "y": 1.2
+          }
+        },
+        {
+          "id": "arvore_noroeste",
+          "kind": "tree",
+          "position": {
+            "x": -22,
+            "y": -16
+          },
+          "halfExtents": {
+            "x": 1.6,
+            "y": 1.6
+          }
+        },
+        {
+          "id": "arvore_nordeste",
+          "kind": "tree",
+          "position": {
+            "x": 22,
+            "y": -16
+          },
+          "halfExtents": {
+            "x": 1.6,
+            "y": 1.6
+          }
+        },
+        {
+          "id": "rocha_central",
+          "kind": "rock",
+          "position": {
+            "x": 0,
+            "y": -2
+          },
+          "halfExtents": {
+            "x": 2.0,
+            "y": 1.6
+          }
+        },
+        {
+          "id": "arvore_oeste",
+          "kind": "tree",
+          "position": {
+            "x": -24,
+            "y": 2
+          },
+          "halfExtents": {
+            "x": 1.8,
+            "y": 1.8
+          }
+        },
+        {
+          "id": "rocha_leste",
+          "kind": "rock",
+          "position": {
+            "x": 23,
+            "y": 4
+          },
+          "halfExtents": {
+            "x": 1.8,
+            "y": 1.5
+          }
+        },
+        {
+          "id": "arvore_sudoeste",
+          "kind": "tree",
+          "position": {
+            "x": -22,
+            "y": 18
+          },
+          "halfExtents": {
+            "x": 1.8,
+            "y": 1.8
+          }
+        },
+        {
+          "id": "pilar_ruina_sul_1",
+          "kind": "pillar",
+          "position": {
+            "x": 4,
+            "y": 14
+          },
+          "halfExtents": {
+            "x": 1.1,
+            "y": 1.1
+          }
+        },
+        {
+          "id": "pilar_ruina_sul_2",
+          "kind": "pillar",
+          "position": {
+            "x": 20,
+            "y": 14
+          },
+          "halfExtents": {
+            "x": 1.1,
+            "y": 1.1
+          }
+        },
+        {
+          "id": "pilar_ruina_sul_3",
+          "kind": "pillar",
+          "position": {
+            "x": 12,
+            "y": 21
+          },
+          "halfExtents": {
+            "x": 1.1,
+            "y": 1.1
+          }
+        }
+      ]
+    }
+  ]
+}

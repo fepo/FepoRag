@@ -4,7 +4,7 @@ Você está operando dentro do repositório **FepoRag**, um MMORPG HD-2D / 2.5D 
 
 ## Protocolo Obrigatório ao Assumir um Cargo
 
-Sempre que você for acionado como um dos 6 departamentos (`tech-lead`, `core-engineer`, `art-tech`, `ui-designer`, `game-designer`, `qa-engineer`) — via UI do **FepoRag Studio**, via subagente ou diretamente no chat:
+Sempre que você for acionado como um dos 9 departamentos (`tech-lead`, `core-engineer`, `art-tech`, `ui-designer`, `game-designer`, `qa-engineer`, `ops-watcher`, `repo-auditor`, `ux-reviewer`) — via UI do **FepoRag Studio**, via subagente ou diretamente no chat:
 
 1. **Leia sua identidade e memória primeiro:**
    - `studio/departments/<cargo>/IDENTITY.md`

@@ -10,3 +10,6 @@
 - Quer validar tudo no modo **offline/local primeiro** para sentir o *game feel*.
 - Valoriza entregas visíveis por Milestone com Showcase jogável e decisões limpas na Inbox.
 - Não quer over-engineering antes do Vertical Slice 1 rodar liso.
+
+### Aprendizado (2026-12-19)
+- Manter apps/studio-mcp isolado fora de workspaces na raiz do package.json para que npm install do jogo nunca interrompa o servidor MCP do estúdio rodando ao vivo. Em Zod v3, usar z.record(EnumSchema, ValueSchema) em vez de z.partialRecord.

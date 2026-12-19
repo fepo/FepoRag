@@ -1,0 +1,89 @@
+{
+  "version": "1.0.0",
+  "seals": [
+    {
+      "id": "selo_lume_saltitante",
+      "name": "Selo do Lume Saltitante",
+      "sourceMonsterId": "lume_saltitante",
+      "rarity": "common",
+      "allowedSlots": ["hat", "accessory_1", "accessory_2"],
+      "description": "Ao conjurar um feitiço, faíscas solares recuperam 4 de Mana e aceleram o próximo cast em 12% por 3s (recarga interna de 4s).",
+      "fragmentItemId": "frag_lume_saltitante",
+      "fragmentCost": 12,
+      "trigger": "onCast",
+      "statBonuses": {
+        "des": 2,
+        "sor": 1
+      },
+      "effectParams": {
+        "restoreMana": 4,
+        "nextCastSpeedBonus": 0.12,
+        "buffDurationMs": 3000,
+        "internalCooldownMs": 4000
+      }
+    },
+    {
+      "id": "selo_sapo_de_cristal",
+      "name": "Selo do Sapo de Cristal",
+      "sourceMonsterId": "sapo_de_cristal",
+      "rarity": "rare",
+      "allowedSlots": ["main_focus", "off_focus"],
+      "description": "Ao acertar um feitiço de Gelo, condensa uma poça gélida sob o alvo que renova Encharcado e amplifica o próximo dano de Raio em +25%.",
+      "fragmentItemId": "frag_sapo_de_cristal",
+      "fragmentCost": 15,
+      "trigger": "onHit",
+      "statBonuses": {
+        "int": 2,
+        "sab": 1
+      },
+      "effectParams": {
+        "requiredElement": "ice",
+        "bonusNextElement": "lightning",
+        "bonusDamageMultiplier": 1.25,
+        "applyStatus": "soaked_chilled",
+        "statusDurationMs": 4000
+      }
+    },
+    {
+      "id": "selo_broto_mandragora",
+      "name": "Selo do Broto-Mandrágora",
+      "sourceMonsterId": "broto_mandragora",
+      "rarity": "rare",
+      "allowedSlots": ["cloak", "accessory_1", "accessory_2"],
+      "description": "Ao invocar um familiar, raízes vitais concedem +20% de HP máximo e +5s de duração à criatura, além de curar 15 de HP do conjurador.",
+      "fragmentItemId": "frag_broto_mandragora",
+      "fragmentCost": 16,
+      "trigger": "onSummon",
+      "statBonuses": {
+        "sab": 2,
+        "vig": 1
+      },
+      "effectParams": {
+        "summonMaxHpMultiplier": 1.2,
+        "summonDurationBonusMs": 5000,
+        "casterHealFlat": 15
+      }
+    },
+    {
+      "id": "selo_guardiao_musgo",
+      "name": "Selo do Guardião de Musgo Antigo",
+      "sourceMonsterId": "guardiao_musgo_antigo",
+      "rarity": "epic",
+      "allowedSlots": ["off_focus", "cloak"],
+      "description": "Ao absorver dano com escudo ou Cúpula de Égide, recupera 8% da Mana máxima e libera uma onda de musgo que devolve 18 de dano de Terra ao atacante.",
+      "fragmentItemId": "frag_guardiao_musgo",
+      "fragmentCost": 10,
+      "trigger": "onBlock",
+      "statBonuses": {
+        "vig": 3,
+        "sab": 2
+      },
+      "effectParams": {
+        "restoreManaPercent": 0.08,
+        "counterDamage": 18,
+        "counterElement": "earth",
+        "internalCooldownMs": 2500
+      }
+    }
+  ]
+}

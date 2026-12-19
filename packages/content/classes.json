@@ -1,0 +1,146 @@
+{
+  "version": "1.0.0",
+  "classes": [
+    {
+      "id": "iniciado",
+      "name": "Iniciado",
+      "masteryName": "Disciplina Arcana",
+      "role": "novice",
+      "enabledInSlice1": false,
+      "description": "Recém-chegado ao Colégio de Véspera que aprende os fundamentos do Éter antes de escolher sua Disciplina mágica no Pátio das Lanternas.",
+      "baseStats": {
+        "int": 4,
+        "vig": 4,
+        "des": 4,
+        "sab": 4,
+        "sor": 4
+      },
+      "baseHp": 110,
+      "baseMana": 80,
+      "hpPerLevel": 12,
+      "manaPerLevel": 8,
+      "recommendedFocus": "Varinha de Aprendiz (equilíbrio inicial até escolher Disciplina)",
+      "startingSpells": []
+    },
+    {
+      "id": "elementalista",
+      "name": "Elementalista",
+      "masteryName": "Arquimago Elemental",
+      "role": "dps_burst",
+      "enabledInSlice1": true,
+      "description": "Mestre de Fogo, Gelo e Raio. Combina conjurações precisas, grandes áreas no chão e reações elementais de Sobrecarga e Choque Térmico para aniquilar grupos de inimigos.",
+      "baseStats": {
+        "int": 8,
+        "vig": 3,
+        "des": 7,
+        "sab": 4,
+        "sor": 3
+      },
+      "baseHp": 115,
+      "baseMana": 110,
+      "hpPerLevel": 12,
+      "manaPerLevel": 13,
+      "recommendedFocus": "INT + DES (Combos elementais e velocidade de conjuração)",
+      "startingSpells": [
+        "lanca_gelida",
+        "raio_voltaico",
+        "esfera_incandescente",
+        "tempestade_arcana"
+      ]
+    },
+    {
+      "id": "guardiao-egide",
+      "name": "Guardião de Égide",
+      "masteryName": "Bastião Arcano",
+      "role": "tank",
+      "enabledInSlice1": true,
+      "description": "Protetor da linha de frente que molda barreiras translúcidas de Éter, reflete golpes inimigos, provoca ameaças e ergue a Cúpula de Égide enquanto pune alvos com golpes ágeis de luz.",
+      "baseStats": {
+        "int": 4,
+        "vig": 9,
+        "des": 4,
+        "sab": 5,
+        "sor": 3
+      },
+      "baseHp": 175,
+      "baseMana": 95,
+      "hpPerLevel": 22,
+      "manaPerLevel": 10,
+      "recommendedFocus": "VIG + SAB (Barreiras, reflexão, Cúpula e Veredito da Égide)",
+      "startingSpells": [
+        "lamina_de_luz",
+        "manto_de_egide",
+        "grito_do_bastiao",
+        "cupula_de_egide"
+      ]
+    },
+    {
+      "id": "invocador",
+      "name": "Invocador",
+      "masteryName": "Mestre dos Vínculos",
+      "role": "summoner",
+      "enabledInSlice1": true,
+      "description": "Estrategista que tece pactos com familiares arcanos — como o Golem de Quartzo e o Corvo de Faísca — marcando alvos e disparando comandos de Ressonância em perfeita sincronia.",
+      "baseStats": {
+        "int": 7,
+        "vig": 4,
+        "des": 5,
+        "sab": 6,
+        "sor": 3
+      },
+      "baseHp": 130,
+      "baseMana": 120,
+      "hpPerLevel": 14,
+      "manaPerLevel": 14,
+      "recommendedFocus": "INT + SAB (Poder dos familiares, duração e Ressonância)",
+      "startingSpells": [
+        "marca_do_vinculo",
+        "invocar_golem_quartzo",
+        "invocar_corvo_faisca",
+        "comando_ressonancia"
+      ]
+    },
+    {
+      "id": "ocultista",
+      "name": "Ocultista",
+      "masteryName": "Teurgo das Sombras",
+      "role": "dps_curse",
+      "enabledInSlice1": false,
+      "description": "Estudioso das artes limítrofes que corroi inimigos com maldições contínuas, drenagem de essência e quebra de resistência mágica (previsto para o Slice 2).",
+      "baseStats": {
+        "int": 7,
+        "vig": 4,
+        "des": 5,
+        "sab": 5,
+        "sor": 4
+      },
+      "baseHp": 125,
+      "baseMana": 115,
+      "hpPerLevel": 13,
+      "manaPerLevel": 12,
+      "recommendedFocus": "INT + SOR (Maldições, dano contínuo e chance de efeitos)",
+      "startingSpells": []
+    },
+    {
+      "id": "taumaturgo",
+      "name": "Taumaturgo",
+      "masteryName": "Grão-Taumaturgo",
+      "role": "support",
+      "enabledInSlice1": false,
+      "description": "Coração de toda expedição: canaliza luz curativa, consagra Santuários no chão, purifica maldições e acelera a magia dos aliados (previsto para o Slice 2).",
+      "baseStats": {
+        "int": 4,
+        "vig": 5,
+        "des": 5,
+        "sab": 8,
+        "sor": 3
+      },
+      "baseHp": 135,
+      "baseMana": 135,
+      "hpPerLevel": 15,
+      "manaPerLevel": 15,
+      "recommendedFocus": "SAB + VIG (Curas, Santuário, purificação e bênçãos)",
+      "startingSpells": []
+    }
+  ]
+}

@@ -19,6 +19,7 @@ desktop.ini
 *.log
 tmp/
 temp/
+apps/director-bot/.state.json
 
 # Dependências e builds comuns (será refinado após escolha da stack)
 node_modules/
