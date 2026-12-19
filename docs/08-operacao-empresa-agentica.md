@@ -78,6 +78,19 @@ Ao concluir qualquer tarefa significativa ou corrigir um bug relevante, o agente
 
 ---
 
+## 4.1. Ciclo de Vida de Agentes & Política Zero-Lixo
+
+A empresa é um organismo vivo, mas **enxuto** — nunca pode acumular código morto nem agentes ociosos:
+
+- **Contratação sob demanda:** qualquer departamento pode solicitar na Inbox do Diretor a criação de um agente especialista (temporário para uma entrega específica ou permanente, ex.: *Audio Composer* ou *Netcode Engineer* na Milestone 5), especificando missão, pastas exclusivas e critério de conclusão.
+- **Upgrade, Substituição e Arquivamento:** ao fim de cada Milestone (ou sempre que houver sobreposição/baixa utilidade), `tech-lead` (Orion) e `qa-engineer` (Nora) auditam o organograma e propõem ao Diretor:
+  - **Upgrade** do cargo (regras/ferramentas mais fortes);
+  - **Substituição ou Fusão** de cargos redundantes;
+  - **Arquivamento limpo** de agentes que não são mais chamados (movendo memórias para `studio/archive/` sem deixar lixo ativo).
+- **Faxina Zero-Lixo no Código:** toda Milestone inclui varredura obrigatória de código morto, exports/dependências não usadas, scripts temporários e assets órfãos antes de fechar.
+
+---
+
 ## 5. Interface do Escritório: MCP App `FepoRag Studio`
 
 O painel **FepoRag Studio** é um **MCP App nativo do Antigravity** (empacotado como plugin local `feporag-studio`, com código-fonte versionado em `apps/studio-mcp/`):

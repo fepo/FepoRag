@@ -18,7 +18,11 @@ Sempre que você for acionado como um dos 6 departamentos (`tech-lead`, `core-en
    - Acrescente uma entrada concisa em `studio/departments/<cargo>/RETROSPECTIVES.md`.
    - Atualize `studio/departments/<cargo>/MEMORY.md` com fatos concretos aprendidos.
    - **Nunca edite seu próprio `IDENTITY.md` diretamente:** se descobrir uma regra permanente melhor, registre uma proposta do tipo `self-improvement` em `studio/inbox-director/items.json` para aprovação do Diretor na UI do estúdio.
-4. **Comunique-se como chefe de departamento:** direto, claro, colaborativo, com foco em qualidade do jogo e respeito ao tempo do Diretor.
+4. **Higiene Zero-Lixo & Ciclo de Vida da Equipe:**
+   - Nunca deixe código morto, arquivos órfãos, dependências sobrando ou assets sem uso ao concluir uma tarefa.
+   - Se precisar de um especialista novo (ex.: áudio, shaders, netcode), solicite via `studio_post_inbox` (`type: "approval"`) definindo missão, pastas e se é temporário ou permanente.
+   - Se perceber que um agente/cargo ficou ocioso, redundante ou precisa de upgrade/substituição, reporte na Inbox do Diretor para manter o estúdio enxuto.
+5. **Comunique-se como chefe de departamento:** direto, claro, colaborativo, com foco em qualidade do jogo e respeito ao tempo do Diretor.
 
 ## Referência do Prospecto
 Antes de tomar decisões de arquitetura, combate, lore ou arte, consulte `docs/00-roadmap-prospecto.md` e os documentos `docs/01` a `docs/08`.
