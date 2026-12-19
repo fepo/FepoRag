@@ -16,7 +16,7 @@ Este documento guia as rodadas de definição antes de começarmos a escrever o 
   - Feeling do combate (estilo RO: cast time, pós-conjuração, elementos, posicionamento, combos)
   - Sistema de atributos e builds
 
-- [ ] **Rodada 3 — Direção de Arte, Câmera & Áudio** (`docs/04-direcao-de-arte.md`)
+- [x] **Rodada 3 — Direção de Arte, Câmera & Áudio** (`docs/04-direcao-de-arte.md`)
   - Câmera e projeção (2.5D estilo RO com cenário 3D + sprites 2D vs. 2D puro top-down/isométrico)
   - Resolução de pixel art, proporções, iluminação dinâmica e partículas de magia
   - Identidade musical e efeitos sonoros
