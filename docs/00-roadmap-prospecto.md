@@ -32,7 +32,7 @@ Este documento guia as rodadas de definição antes de começarmos a escrever o 
   - Formato de dados (itens, skills, mapas, monstros orientados a dados)
   - Definição do Vertical Slice (MVP jogável mínimo)
 
-- [ ] **Rodada 6 — Estúdio de Jogos Agêntico** (`docs/07-estudio-agentico.md`)
+- [x] **Rodada 6 — Estúdio de Jogos Agêntico** (`docs/07-estudio-agentico.md`)
   - Organograma dos agentes especializados
   - Escopo, regras, ferramentas e handoffs de cada agente
   - Fluxo de revisão, playtest e versionamento no GitHub
