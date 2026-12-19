@@ -26,7 +26,7 @@ Este documento guia as rodadas de definição antes de começarmos a escrever o 
   - Poções, crafting, economia e drops
   - Conteúdo solo, dungeons/instâncias, MVPs/Chefes e futuro conteúdo social/PvP
 
-- [ ] **Rodada 5 — Arquitetura Técnica & Stack** (`docs/06-arquitetura-tecnica.md`)
+- [x] **Rodada 5 — Arquitetura Técnica & Stack** (`docs/06-arquitetura-tecnica.md`)
   - Escolha da engine/linguagem (Godot, Web/TypeScript, etc.)
   - Arquitetura cliente-servidor pronta para rodar local/offline no dia 1 e virar online depois
   - Formato de dados (itens, skills, mapas, monstros orientados a dados)
