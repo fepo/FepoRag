@@ -21,7 +21,7 @@ Este documento guia as rodadas de definição antes de começarmos a escrever o 
   - Resolução de pixel art, proporções, iluminação dinâmica e partículas de magia
   - Identidade musical e efeitos sonoros
 
-- [ ] **Rodada 4 — Sistemas de RPG & Loop de Jogo** (`docs/05-sistemas-e-loop.md`)
+- [x] **Rodada 4 — Sistemas de RPG & Loop de Jogo** (`docs/05-sistemas-e-loop.md`)
   - Equipamentos, varinhas/cajados, sistema equivalente às Cartas do RO
   - Poções, crafting, economia e drops
   - Conteúdo solo, dungeons/instâncias, MVPs/Chefes e futuro conteúdo social/PvP

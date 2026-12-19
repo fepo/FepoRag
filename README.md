@@ -23,3 +23,4 @@ Nenhuma linha de código do jogo será escrita até que lore, classes, combate, 
 - [02 - Universo, Lore & Identidade](docs/02-lore-e-universo.md)
 - [03 - Classes Mágicas, Atributos & Combate](docs/03-classes-e-combate.md)
 - [04 - Direção de Arte, Câmera & Áudio](docs/04-direcao-de-arte.md)
+- [05 - Sistemas de RPG & Loop de Jogo](docs/05-sistemas-e-loop.md)
