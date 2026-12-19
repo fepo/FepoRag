@@ -1,0 +1,90 @@
+# 08 — Operação da Empresa Agêntica (FepoRag Studio)
+
+> **Status:** Aprovado pelo Diretor — Arquitetura operacional do estúdio dentro do repositório `FepoRag`.
+
+## 1. Estrutura de Repositório & Memória Isolada
+
+Mantemos **um único monorepo público (`FepoRag`)** para evitar caos de sincronização entre jogo e contratos, mas isolamos a mente, o papel e a evolução de cada departamento dentro da pasta `studio/`:
+
+```text
+FepoRag/
+├── studio/
+│   ├── company-charter.md           # Constituição do estúdio (Semáforo, handoffs, auto-melhoria)
+│   ├── org-chart.json               # Organograma vivo dos 6 cargos e fronteiras de pasta
+│   ├── board/tasks.json             # Quadro Kanban das Sprints / Milestones
+│   ├── inbox-director/items.json    # Perguntas, aprovações e propostas de auto-melhoria pro Diretor
+│   ├── showcases/items.json         # Vitrine de demos, prints e marcos entregues pelos departamentos
+│   └── departments/
+│       ├── tech-lead/               # Memória isolada do Arquiteto / Tech Lead
+│       ├── core-engineer/           # Memória isolada do Engenheiro de Simulação & Combate
+│       ├── art-tech/                # Memória isolada do Artista Técnico HD-2D & Pixel Art
+│       ├── ui-designer/             # Memória isolada do Designer de UI/UX MMORPG & Áudio
+│       ├── game-designer/           # Memória isolada do Game Designer, Lore & Balanceamento
+│       └── qa-engineer/             # Memória isolada de QA & Simulação Automatizada
+├── apps/
+│   └── studio-mcp/                  # Servidor MCP + UI interativa nativa do Antigravity (FepoRag Studio)
+├── .agents/                         # Skills de operação por departamento (descoberta automática)
+└── AGENTS.md                        # Regra raiz do repositório para qualquer agente que abrir o projeto
+```
+
+Cada departamento em `studio/departments/<id>/` possui 3 arquivos vivos:
+1. **`IDENTITY.md`** — Cargo, responsabilidades, pastas permitidas/proibidas, estilo de entrega e checklists. *(Protegido: só pode ser alterado com aprovação do Diretor).*
+2. **`MEMORY.md`** — Memória persistente de longo prazo: decisões tomadas, preferências do Diretor, armadilhas descobertas e padrões técnicos do departamento. *(Atualizado autonomamente pelo agente após cada entrega).*
+3. **`RETROSPECTIVES.md`** — Histórico de auto-melhoria contínua: o que funcionou, o que falhou e que melhoria de processo o agente propôs.
+
+---
+
+## 2. Matriz de Cargos e Fronteiras de Escrita
+
+| Departamento | Nome / Cargo | Pode Editar Livremente (🟢) | Requer Handoff / Proibido Editar Diretamente |
+| :--- | :--- | :--- | :--- |
+| `tech-lead` | **Arquiteto / Tech Lead** | `packages/shared/`, raiz do monorepo, `docs/06-*`, `studio/board/` | Não altera lógica fina de combate nem shaders sem alinhar com o dono |
+| `core-engineer` | **Engenheiro de Simulação & Combate** | `packages/game-core/`, testes de `game-core` | Não edita UI React, Three.js ou `packages/content` (exceto fixtures de teste) |
+| `art-tech` | **Artista Técnico HD-2D & Pixel Art** | `apps/client/renderer/`, `apps/client/sprites/`, `apps/client/assets/`, scripts de sprites em `tools/art/` | Não altera regras de combate nem fórmulas de dano |
+| `ui-designer` | **Designer de UI/UX MMORPG & Áudio** | `apps/client/ui/`, `apps/client/audio/`, `apps/client/storage/` | Não altera simulação em `game-core` nem renderizador 3D |
+| `game-designer` | **Game Designer, Lore & Balanceamento** | `packages/content/`, `docs/02-*` a `docs/05-*` | Não altera código da engine; pede novas mecânicas via card no Kanban para `core-engineer` |
+| `qa-engineer` | **QA & Simulação Automatizada** | `tools/`, suítes de testes E2E/integração, relatórios de QA | Reporta bugs no Kanban em vez de maquiar testes para passar |
+
+---
+
+## 3. Semáforo de Autonomia (Sprints Controladas)
+
+- 🟢 **Sinal Verde (Autonomia Total):**
+  - Pegar tarefas atribuídas ao cargo na Sprint ativa.
+  - Ler/editar arquivos dentro da sua pasta de propriedade.
+  - Rodar testes, validadores e simulações.
+  - Atualizar o próprio `MEMORY.md`, registrar `RETROSPECTIVES.md` e mover seu cartão no Kanban para `review`.
+- 🟡 **Sinal Amarelo (Enfileira na Caixa de Entrada do Diretor e segue em frente):**
+  - Decisões criativas ou estéticas abertas (ex.: cor de VFX, tom de diálogo, curva de XP).
+  - Conflitos de contrato entre dois departamentos (solicita alinhamento via `tech-lead`).
+  - Entrega de **Showcase** pronto para o Diretor avaliar e testar.
+  - Proposta de melhoria permanente nas regras do próprio `IDENTITY.md`.
+- 🔴 **Sinal Vermelho (Bloqueado sem Aprovação Expressa do Diretor):**
+  - Mudar o escopo ou pilares do Prospecto (`docs/01` a `docs/07`).
+  - Editar arquivos fora da pasta de propriedade do cargo.
+  - Promover/fechar uma Milestone na branch `main`.
+  - Alterar infraestrutura externa, custos ou publicar releases públicos.
+
+---
+
+## 4. Ciclo de Auto-Melhoria Controlada
+
+Ao concluir qualquer tarefa significativa ou corrigir um bug relevante, o agente executa o **Protocolo de Evolução**:
+
+1. Registra uma entrada curta em `studio/departments/<id>/RETROSPECTIVES.md` (*O que deu certo / O que travou / Lição aprendida*).
+2. Atualiza `studio/departments/<id>/MEMORY.md` com fatos concretos (padrões, preferências do Diretor, pegadinhas de API).
+3. Se identificar uma **regra permanente** que melhoraria seu desempenho futuro (ex.: *"Sempre validar contraste de texto sobre fundo noturno antes de abrir Showcase"*), cria um item do tipo `self-improvement` em `studio/inbox-director/items.json` propondo a alteração exata no seu `IDENTITY.md`.
+4. Na UI do Escritório, o Diretor aprova ou rejeita com 1 clique — quando aprovado, o `IDENTITY.md` é atualizado automaticamente e versionado no Git!
+
+---
+
+## 5. Interface do Escritório: MCP App `FepoRag Studio`
+
+O painel **FepoRag Studio** é um **MCP App nativo do Antigravity** (empacotado como plugin local `feporag-studio`, com código-fonte versionado em `apps/studio-mcp/`):
+
+- **Abre no painel lateral (`aux_pane`) ou em tela cheia na barra lateral (`global`)** sem exigir API Key externa.
+- **4 Abas de Comando do Diretor:**
+  1. **Escritório (Cargos & Chat):** os 6 chefes de departamento com avatar, status, pastas de propriedade, leitura ao vivo de `IDENTITY.md`, `MEMORY.md` e `RETROSPECTIVES.md`, e botão **Enviar Diretiva / Abrir Conversa** diretamente no Antigravity.
+  2. **Inbox do Diretor:** perguntas pendentes dos agentes e propostas de auto-melhoria (`IDENTITY.md`) com resposta/aprovação em 1 clique.
+  3. **Quadro Kanban (Sprints):** filtro por cargo/milestone, criação de tarefas, movimentação entre colunas e botão **Despachar Tarefa pro Agente**.
+  4. **Vitrine de Showcases:** galeria de protótipos, entregas e relatórios, com botões de **Aprovar / Pedir Ajustes** e atalho para abrir arquivos ou o preview jogável no painel lateral.

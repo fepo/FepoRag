@@ -1,0 +1,119 @@
+{
+  "studioName": "FepoRag Studio",
+  "director": "Felipe",
+  "currentMilestone": "Milestone 0 — Prospecto & Estúdio Concluídos (Pronto para Milestone 1)",
+  "autonomyMode": "sprints-with-traffic-light",
+  "selfImprovementMode": "controlled-director-approval",
+  "departments": [
+    {
+      "id": "tech-lead",
+      "agentName": "Orion",
+      "title": "Arquiteto & Tech Lead",
+      "emoji": "🏛️",
+      "color": "#6366f1",
+      "status": "idle",
+      "mission": "Garantir arquitetura limpa (monorepo TS, servidor local embutido, contratos Zod), desbloquear handoffs entre áreas e coordenar Sprints/Milestones.",
+      "ownedPaths": [
+        "packages/shared/",
+        "package.json",
+        "tsconfig.base.json",
+        "docs/06-arquitetura-tecnica.md",
+        "docs/08-operacao-empresa-agentica.md",
+        "studio/board/"
+      ],
+      "restrictedPaths": [
+        "apps/client/renderer/",
+        "apps/client/ui/",
+        "packages/content/"
+      ]
+    },
+    {
+      "id": "core-engineer",
+      "agentName": "Kael",
+      "title": "Engenheiro de Simulação & Combate",
+      "emoji": "⚔️",
+      "color": "#ef4444",
+      "status": "idle",
+      "mission": "Construir e manter o motor autoritativo puro em packages/game-core (20 Hz, movimento WASD+clique, barra de cast, combos elementais, escudos, IA e InProcessTransport).",
+      "ownedPaths": [
+        "packages/game-core/"
+      ],
+      "restrictedPaths": [
+        "apps/client/",
+        "packages/content/"
+      ]
+    },
+    {
+      "id": "art-tech",
+      "agentName": "Lyra",
+      "title": "Artista Técnica HD-2D & Pixel Art",
+      "emoji": "✨",
+      "color": "#f59e0b",
+      "status": "idle",
+      "mission": "Dar beleza e atmosfera HD-2D ao FepoRag: cenários 3D pixel-perfect em Three.js, sprites 2D modulares das 4 Casas, ciclo dia/noite, lanternas, partículas e bloom.",
+      "ownedPaths": [
+        "apps/client/renderer/",
+        "apps/client/sprites/",
+        "apps/client/assets/",
+        "tools/art/"
+      ],
+      "restrictedPaths": [
+        "packages/game-core/",
+        "packages/shared/"
+      ]
+    },
+    {
+      "id": "ui-designer",
+      "agentName": "Vega",
+      "title": "Designer de UI/UX MMORPG & Áudio",
+      "emoji": "🎛️",
+      "color": "#06b6d4",
+      "status": "idle",
+      "mission": "Criar HUD tátil e nostálgica estilo RO moderno (hotbars, cast bar, 6 slots, Selos, atributos, diálogos), trilha/SFX dinâmicos e persistência offline IndexedDB.",
+      "ownedPaths": [
+        "apps/client/ui/",
+        "apps/client/audio/",
+        "apps/client/storage/"
+      ],
+      "restrictedPaths": [
+        "packages/game-core/",
+        "apps/client/renderer/"
+      ]
+    },
+    {
+      "id": "game-designer",
+      "agentName": "Soren",
+      "title": "Game Designer, Lore & Balanceamento",
+      "emoji": "📜",
+      "color": "#a855f7",
+      "status": "idle",
+      "mission": "Escrever a alma e os números do mundo em JSON validado: Colégio de Véspera, 4 Casas, 5 classes mágicas, feitiços, monstros, Selos, Alquimia e curvas de progressão.",
+      "ownedPaths": [
+        "packages/content/",
+        "docs/02-lore-e-universo.md",
+        "docs/03-classes-e-combate.md",
+        "docs/05-sistemas-e-loop.md"
+      ],
+      "restrictedPaths": [
+        "packages/game-core/",
+        "apps/client/"
+      ]
+    },
+    {
+      "id": "qa-engineer",
+      "agentName": "Nora",
+      "title": "QA & Simulação Automatizada",
+      "emoji": "🛡️",
+      "color": "#10b981",
+      "status": "idle",
+      "mission": "Proteger a qualidade: validação de schemas, testes automatizados do game-core, simulador headless de DPS/balanceamento e inspeção visual das builds antes da main.",
+      "ownedPaths": [
+        "tools/",
+        "tests/"
+      ],
+      "restrictedPaths": [
+        "packages/content/"
+      ]
+    }
+  ]
+}

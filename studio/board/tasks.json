@@ -1,0 +1,83 @@
+{
+  "updatedAt": "2026-12-19T08:30:00-03:00",
+  "tasks": [
+    {
+      "id": "M1-01",
+      "title": "Inicializar monorepo TypeScript + schemas Zod em packages/shared",
+      "departmentId": "tech-lead",
+      "milestone": "Milestone 1",
+      "status": "backlog",
+      "priority": "high",
+      "description": "Configurar workspaces npm, tsconfig estrito, contratos GameTransport, comandos de entrada (MoveIntent, CastSpell) e schemas Zod para classes, feitiços e mapas.",
+      "acceptanceCriteria": [
+        "npm run typecheck passa sem erros",
+        "Interface GameTransport e snapshots definidos em packages/shared"
+      ]
+    },
+    {
+      "id": "M1-02",
+      "title": "Implementar tick loop 20 Hz + movimento WASD/clique no game-core",
+      "departmentId": "core-engineer",
+      "milestone": "Milestone 1",
+      "status": "backlog",
+      "priority": "high",
+      "description": "Criar simulação autoritativa pura com InProcessTransport, movimentação suave WASD e clique no chão com colisão de mapa e transição de portal.",
+      "acceptanceCriteria": [
+        "Simulação roda 100% sem DOM/Three.js",
+        "Testes unitários cobrem movimento, colisão e troca de mapa"
+      ]
+    },
+    {
+      "id": "M1-03",
+      "title": "Montar cena HD-2D inicial (Pátio das Lanternas) com iluminação dinâmica",
+      "departmentId": "art-tech",
+      "milestone": "Milestone 1",
+      "status": "backlog",
+      "priority": "high",
+      "description": "Criar cena Three.js 2.5D com piso/muros em pixel art nítida (NearestFilter), câmera oblíqua estilo RO, sprite billboard 4 direções com shader das 4 Casas e lanternas luminosas.",
+      "acceptanceCriteria": [
+        "60 FPS estáveis no navegador",
+        "Troca de paleta da capa das 4 Casas visível em tempo real"
+      ]
+    },
+    {
+      "id": "M1-04",
+      "title": "Criar HUD base MMORPG + seletor de Casa/Classe e save local",
+      "departmentId": "ui-designer",
+      "milestone": "Milestone 1",
+      "status": "backlog",
+      "priority": "medium",
+      "description": "Desenhar barras de HP/SP, hotbar inicial, barra de cast, janela de 5 atributos e salvamento automático em IndexedDB.",
+      "acceptanceCriteria": [
+        "UI responsiva e legível sobre iluminação diurna e noturna",
+        "Recarregar a página preserva posição e Casa escolhida"
+      ]
+    },
+    {
+      "id": "M1-05",
+      "title": "Escrever pacotes JSON iniciais (3 classes, 12 feitiços e 3 monstros do Anel 1)",
+      "departmentId": "game-designer",
+      "milestone": "Milestone 1",
+      "status": "backlog",
+      "priority": "medium",
+      "description": "Definir em packages/content os dados iniciais de Elementalista, Guardião de Égide e Invocador, seus feitiços iniciais e os 3 monstros dos Prados de Dente-de-Leão.",
+      "acceptanceCriteria": [
+        "Todos os JSONs validam 100% contra os schemas Zod",
+        "Cada classe tem 4 feitiços distintos e sinérgicos"
+      ]
+    },
+    {
+      "id": "M1-06",
+      "title": "Configurar pipeline de QA (validador de content + testes automatizados)",
+      "departmentId": "qa-engineer",
+      "milestone": "Milestone 1",
+      "status": "backlog",
+      "priority": "medium",
+      "description": "Criar scripts em tools/ para validar schemas de packages/content, rodar suíte Vitest do game-core e gerar checklist de qualidade por PR.",
+      "acceptanceCriteria": [
+        "Comando único npm run qa valida tipos, schemas e testes",
+        "Relatório claro de qualquer erro de balanceamento ou schema"
+      ]
+    }
+  ]
+}

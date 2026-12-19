@@ -1,0 +1,24 @@
+{
+  "updatedAt": "2026-12-19T08:30:00-03:00",
+  "items": [
+    {
+      "id": "SHW-001",
+      "milestone": "Milestone 0",
+      "departmentId": "tech-lead",
+      "title": "Prospecto Completo do FepoRag & Constituição do Estúdio",
+      "summary": "Concluímos as 6 rodadas de design do jogo (Lore, 5 Classes Mágicas, Arte HD-2D, Sistemas/Selos, Arquitetura Web TypeScript) + operação da empresa agêntica em 8 documentos versionados no GitHub.",
+      "status": "pending_review",
+      "createdAt": "2026-12-19T08:30:00-03:00",
+      "previewFiles": [
+        "README.md",
+        "docs/02-lore-e-universo.md",
+        "docs/03-classes-e-combate.md",
+        "docs/04-direcao-de-arte.md",
+        "docs/06-arquitetura-tecnica.md",
+        "docs/08-operacao-empresa-agentica.md"
+      ],
+      "previewUrl": null,
+      "directorFeedback": null
+    }
+  ]
+}

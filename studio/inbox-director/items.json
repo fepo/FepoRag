@@ -1,0 +1,35 @@
+{
+  "updatedAt": "2026-12-19T08:30:00-03:00",
+  "items": [
+    {
+      "id": "INB-001",
+      "type": "question",
+      "status": "open",
+      "departmentId": "game-designer",
+      "createdAt": "2026-12-19T08:30:00-03:00",
+      "title": "Validação dos nomes oficiais de Lore e Classes antes da Milestone 1",
+      "summary": "Antes de criar os arquivos JSON em packages/content, gostaria de confirmar se você aprova os nomes propostos no prospecto (Colégio de Véspera, 4 Casas: Brasa-Viva, Coruja-Cinza, Raiz-Funda, Véu-de-Obsidiana; e 5 Classes: Guardião de Égide, Elementalista, Ocultista, Taumaturgo, Invocador) ou se prefere renomear algum.",
+      "options": [
+        "Aprovo os nomes atuais como base oficial da v1",
+        "Quero ajustar alguns nomes (vou responder no chat com o Soren)"
+      ],
+      "directorReply": null,
+      "resolvedAt": null
+    },
+    {
+      "id": "INB-002",
+      "type": "approval",
+      "status": "open",
+      "departmentId": "tech-lead",
+      "createdAt": "2026-12-19T08:30:00-03:00",
+      "title": "Sinal verde para abrir a Milestone 1 (Fundação Técnica + Pátio HD-2D)",
+      "summary": "As 6 tarefas da Milestone 1 já estão no Kanban (M1-01 a M1-06). Assim que você aprovar, o estúdio inicia o monorepo TypeScript, o servidor local embutido e a primeira cena HD-2D andando com WASD/clique.",
+      "options": [
+        "Aprovado — podem iniciar a Milestone 1!",
+        "Aguardar — quero revisar o prospecto e o estúdio primeiro"
+      ],
+      "directorReply": null,
+      "resolvedAt": null
+    }
+  ]
+}

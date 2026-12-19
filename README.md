@@ -34,3 +34,4 @@ Todo o desenho de lore, classes, combate, direção de arte, sistemas de RPG, ar
 - [05 - Sistemas de RPG & Loop de Jogo](docs/05-sistemas-e-loop.md)
 - [06 - Arquitetura Técnica & Stack](docs/06-arquitetura-tecnica.md)
 - [07 - Estúdio de Jogos Agêntico](docs/07-estudio-agentico.md)
+- [08 - Operação da Empresa Agêntica & UI](docs/08-operacao-empresa-agentica.md)
