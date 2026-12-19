@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-19T12:04:07.003Z",
+  "updatedAt": "2026-12-19T12:08:39.614Z",
   "tasks": [
     {
       "id": "M1-01",
@@ -125,6 +125,43 @@
         "Auditoria Zero-Lixo e fronteiras arquiteturais (check-hygiene.mjs) bloqueia imports/globais DOM/Three/React em shared/game-core, arquivos temporários e tarefas sem parentAgentId válido"
       ],
       "updatedAt": "2026-12-19T11:51:29.872Z"
+    },
+    {
+      "id": "M1-P1",
+      "title": "Polimento HUD: z-index do tooltip, largura do nome do mapa e rótulos da hotbar",
+      "departmentId": "ui-designer",
+      "parentAgentId": "ux-reviewer",
+      "milestone": "Milestone 1 (Polimento)",
+      "status": "backlog",
+      "priority": "medium",
+      "acceptedByDirector": true,
+      "dependsOn": [],
+      "lastHeartbeatAt": "2026-12-19T12:08:39.584Z",
+      "description": "Corrigir os 3 polimentos visuais encontrados pela Iris na inspeção real da Milestone 1 em apps/client/src/ui/hud.css e HudOverlay.tsx.",
+      "acceptanceCriteria": [
+        "Tooltip da hotbar sempre acima do painel de log (z-index) sem corte horizontal",
+        "Nome do mapa no canto superior esquerdo sem truncar no meio da palavra",
+        "Rótulos dos 4 feitiços na hotbar legíveis (largura maior ou quebra em 2 linhas)"
+      ],
+      "updatedAt": "2026-12-19T12:08:39.584Z"
+    },
+    {
+      "id": "M1-P2",
+      "title": "Suavizar cadência inicial dos Sapos de Cristal na entrada dos Prados",
+      "departmentId": "game-designer",
+      "parentAgentId": "ux-reviewer",
+      "milestone": "Milestone 1 (Polimento)",
+      "status": "backlog",
+      "priority": "medium",
+      "acceptedByDirector": true,
+      "dependsOn": [],
+      "lastHeartbeatAt": "2026-12-19T12:08:39.614Z",
+      "description": "Ajustar em packages/content/maps.json e monsters.json o posicionamento/cadência inicial dos Sapos de Cristal nos Prados para evitar burst punitivo imediato na chegada de um aprendiz Nv.1.",
+      "acceptanceCriteria": [
+        "Jogador Nv.1 entrando nos Prados encontra Lumes Saltitantes mais acessíveis primeiro e Sapos de Cristal com ritmo mais suave",
+        "npm run validate:content e balance-report passam sem avisos"
+      ],
+      "updatedAt": "2026-12-19T12:08:39.614Z"
     }
   ]
 }

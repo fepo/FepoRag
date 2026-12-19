@@ -638,6 +638,46 @@ registerAppTool(
   },
 );
 
+registerAppTool(
+  server,
+  'studio_read_file',
+  {
+    title: 'Ler arquivo do repositório (UI Preview)',
+    description: 'Lê um arquivo de texto dentro do repositório FepoRag para visualização embutida na aba Showcases ou Escritório.',
+    inputSchema: {
+      relativePath: z.string().min(1),
+    },
+    _meta: {
+      ui: {
+        visibility: ['app'],
+      },
+    },
+  },
+  async ({ relativePath }) => {
+    const cleanRel = relativePath.replace(/\\/g, '/').replace(/^\/+/, '');
+    const resolved = path.resolve(repoRoot, cleanRel);
+    const normalizedRoot = path.resolve(repoRoot);
+    if (!resolved.startsWith(normalizedRoot + path.sep) && resolved !== normalizedRoot) {
+      throw new Error('Caminho fora do repositório não é permitido.');
+    }
+    const raw = await fs.readFile(resolved, 'utf-8');
+    const maxChars = 60_000;
+    const truncated = raw.length > maxChars;
+    const contentText = truncated ? `${raw.slice(0, maxChars)}\n\n... [truncado em 60 KB]` : raw;
+    return {
+      content: [{ type: 'text', text: `Arquivo ${cleanRel} lido (${raw.length} chars).` }],
+      structuredContent: {
+        filePreview: {
+          relativePath: cleanRel,
+          content: contentText,
+          bytes: Buffer.byteLength(raw, 'utf-8'),
+          truncated,
+        },
+      },
+    };
+  },
+);
+
 async function main() {
   const transport = new StdioServerTransport();
   await server.connect(transport);

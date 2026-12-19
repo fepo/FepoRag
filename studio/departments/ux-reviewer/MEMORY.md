@@ -6,3 +6,6 @@
 
 ## Próxima Revisão Planejada
 - Inspecionar o cliente jogável da Milestone 1 (`http://localhost:5173`) no navegador assim que `M1-03` e `M1-04` fecharem, avaliando beleza do Pátio das Lanternas (dia e noite), clareza da HUD e fluidez do combate.
+
+### Aprendizado (2026-12-19)
+- Inspeção visual ao vivo em http://localhost:5173/ (0 erros console/WebGL): estética HD-2D do Pátio das Lanternas à noite ficou excelente (lanterna dourada, fonte brilhante, sprite Brasa-Viva nítido). 4 polimentos abertos no Kanban (M1-P1 para Vega e M1-P2 para Soren): z-index do tooltip da hotbar, truncamento do nome do mapa, rótulos da hotbar em 2 linhas e cadência inicial dos Sapos de Cristal nos Prados.

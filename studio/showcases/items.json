@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-19T12:05:28.946Z",
+  "updatedAt": "2026-12-19T12:10:17.100Z",
   "items": [
     {
       "id": "SHW-008",
@@ -7,7 +7,7 @@
       "departmentId": "tech-lead",
       "title": "🎮 Milestone 1 — Build Jogável Offline do FepoRag HD-2D (localhost:5173)",
       "summary": "Build jogável completa da Milestone 1 (6/6 QA PASS, 0 erros): Pátio das Lanternas + Prados de Dente-de-Leão em HD-2D/Three.js, ciclo Dia/Noite com lanternas e vitrais, sprites 4 direções com troca ao vivo das 4 Casas, 3 classes jogáveis (Elementalista, Guardião de Égide, Invocador) com 12 feitiços e combos, 3 monstros + Mini-Chefe Guardião de Musgo Antigo, HUD MMORPG arcana, áudio celesta/harpa e save local IndexedDB!",
-      "status": "pending_review",
+      "status": "changes_requested",
       "createdAt": "2026-12-19T12:05:28.946Z",
       "previewFiles": [
         "apps/client/src/App.tsx",

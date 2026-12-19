@@ -1,7 +1,35 @@
 {
-  "updatedAt": "2026-12-19T12:02:57.594Z",
+  "updatedAt": "2026-12-19T12:10:17.103Z",
   "paused": false,
   "items": [
+    {
+      "id": "DSP-007",
+      "kind": "showcase_reviewed",
+      "createdAt": "2026-12-19T12:10:17.103Z",
+      "departmentId": "tech-lead",
+      "taskId": null,
+      "sourceId": "SHW-008",
+      "summary": "Diretor pediu ajustes no Showcase SHW-008 (\"🎮 Milestone 1 — Build Jogável Offline do FepoRag HD-2D (localhost:5173)\"): Revisar entrega.",
+      "preferredModel": null,
+      "status": "pending",
+      "dispatchedAt": null,
+      "conversationId": null,
+      "note": null
+    },
+    {
+      "id": "DSP-006",
+      "kind": "showcase_reviewed",
+      "createdAt": "2026-12-19T12:09:31.435Z",
+      "departmentId": "ops-watcher",
+      "taskId": null,
+      "sourceId": "SHW-008",
+      "summary": "Showcase SHW-008 (\"🎮 Milestone 1 — Build Jogável Offline do FepoRag HD-2D (localhost:5173)\") aprovado pelo Diretor. Verificar tarefas destravadas no backlog.",
+      "preferredModel": "flash_lite",
+      "status": "pending",
+      "dispatchedAt": null,
+      "conversationId": null,
+      "note": null
+    },
     {
       "id": "DSP-005",
       "kind": "showcase_reviewed",

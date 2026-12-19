@@ -104,8 +104,15 @@ export default function App() {
   const [notifyOnResolve, setNotifyOnResolve] = useState(true);
   const [parallelDispatch, setParallelDispatch] = useState(true);
 
-  // Showcase feedback drafts
+  // Showcase feedback drafts & filter
   const [showcaseDrafts, setShowcaseDrafts] = useState<Record<string, string>>({});
+  const [showcaseFilter, setShowcaseFilter] = useState<'all' | 'pending' | 'approved'>('all');
+  const [fileModal, setFileModal] = useState<{
+    relativePath: string;
+    content: string;
+    bytes: number;
+    truncated?: boolean;
+  } | null>(null);
 
   // Kanban filters & new task form
   const [boardDeptFilter, setBoardDeptFilter] = useState<DepartmentId | 'all'>('all');
@@ -166,8 +173,19 @@ export default function App() {
         const uiArgs =
           name === 'studio_get_state'
             ? { scope: 'full', ...args }
-            : { includeFullState: true, ...args };
-        const res = await app.callServerTool({ name, arguments: uiArgs });
+            : name === 'studio_read_file'
+              ? args
+              : { includeFullState: true, ...args };
+        const res = (await app.callServerTool({ name, arguments: uiArgs })) as {
+          isError?: boolean;
+          content?: Array<{ type?: string; text?: string }>;
+          structuredContent?: Record<string, unknown>;
+        };
+        if (res?.isError) {
+          const errText = res.content?.find((c) => c.type === 'text')?.text ?? 'Erro na ferramenta MCP';
+          flash(`Erro: ${errText}`);
+          return null;
+        }
         applyToolResult(res);
         if (successMsg) flash(successMsg);
         return res;
@@ -180,6 +198,19 @@ export default function App() {
       }
     },
     [app, applyToolResult, flash],
+  );
+
+  const previewFileInModal = useCallback(
+    async (relativePath: string) => {
+      const res = await callTool('studio_read_file', { relativePath });
+      const preview = res?.structuredContent?.filePreview as
+        | { relativePath: string; content: string; bytes: number; truncated?: boolean }
+        | undefined;
+      if (preview) {
+        setFileModal(preview);
+      }
+    },
+    [callTool],
   );
 
   const openWorkspaceFile = useCallback(
@@ -195,13 +226,13 @@ export default function App() {
           z.object({ isError: z.boolean().optional() }).passthrough(),
         );
         if (res?.isError) {
-          flash(`Abra pelo explorador: ${relativePath}`);
+          await previewFileInModal(relativePath);
         }
       } catch {
-        flash(`Arquivo no repo: ${relativePath}`);
+        await previewFileInModal(relativePath);
       }
     },
-    [app, studio, flash],
+    [app, studio, previewFileInModal],
   );
 
   const openAbsoluteFile = useCallback(
@@ -226,6 +257,18 @@ export default function App() {
     [app, flash],
   );
 
+  const copyText = useCallback(
+    async (text: string, label: string) => {
+      try {
+        await navigator.clipboard.writeText(text);
+        flash(`${label} copiado: ${text}`);
+      } catch {
+        flash(`Acesse: ${text}`);
+      }
+    },
+    [flash],
+  );
+
   const openPreviewUrl = useCallback(
     async (url: string) => {
       if (!app) return;
@@ -237,14 +280,21 @@ export default function App() {
           } as unknown as Parameters<typeof app.request>[0],
           z.object({ isError: z.boolean().optional() }).passthrough(),
         );
-        if (res?.isError) {
-          await app.openLink({ url });
+        if (!res?.isError) {
+          flash(`Abrindo ${url} no painel lateral...`);
+          return;
         }
       } catch {
+        // fallback para openLink
+      }
+      try {
         await app.openLink({ url });
+        flash(`Abrindo ${url} no navegador...`);
+      } catch {
+        await copyText(url, 'URL do jogo');
       }
     },
-    [app],
+    [app, copyText, flash],
   );
 
   const sendToDepartment = useCallback(
@@ -423,18 +473,26 @@ export default function App() {
     status: 'approved' | 'changes_requested',
   ) => {
     const feedback = (showcaseDrafts[item.id] ?? '').trim();
-    await callTool(
+    if (status === 'changes_requested' && !feedback) {
+      flash('Escreva no campo de feedback o ajuste que você quer antes de clicar em Pedir Ajustes.');
+      return;
+    }
+    const res = await callTool(
       'director_review_showcase',
       { id: item.id, status, feedback: feedback || undefined },
-      status === 'approved' ? `Showcase ${item.id} aprovado!` : `Ajustes solicitados em ${item.id}.`,
+      status === 'approved'
+        ? `Showcase ${item.id} aprovado!`
+        : `Ajustes registrados em ${item.id}!`,
     );
+    if (!res) return;
+    setShowcaseDrafts((prev) => ({ ...prev, [item.id]: '' }));
     if (status === 'changes_requested' && canMessage && feedback) {
       const dept = deptById.get(item.departmentId);
       if (dept) {
         await sendToDepartment(
           dept,
-          `Feedback do Diretor sobre o Showcase ${item.id} ("${item.title}"):\n${feedback}\n\nAjuste a entrega e republique o Showcase quando estiver pronto.`,
-          'current',
+          `Feedback do Diretor sobre o Showcase ${item.id} ("${item.title}"):\n${feedback}\n\nAjuste a entrega nas suas pastas de propriedade e republique o Showcase quando estiver pronto.`,
+          parallelDispatch ? 'new' : 'current',
         );
       }
     }
@@ -1529,20 +1587,53 @@ export default function App() {
 
         {activeTab === 'showcases' && (
           <div className="card-stack">
-            <div>
-              <strong style={{ fontSize: 14 }}>Vitrine de Showcases & Protótipos</strong>
-              <div style={{ fontSize: 11.5, color: 'var(--text-2)' }}>
-                Entregas, protótipos jogáveis e documentos que os departamentos submeteram para sua revisão.
+            <div className="row-between">
+              <div>
+                <strong style={{ fontSize: 14 }}>Vitrine de Showcases & Protótipos</strong>
+                <div style={{ fontSize: 11.5, color: 'var(--text-2)' }}>
+                  Entregas, protótipos jogáveis e documentos submetidos para sua revisão.
+                </div>
+              </div>
+              <div className="subtabs" style={{ marginBottom: 0 }}>
+                <button
+                  className={`subtab ${showcaseFilter === 'all' ? 'active' : ''}`}
+                  onClick={() => setShowcaseFilter('all')}
+                >
+                  Todos ({studio.showcases.length})
+                </button>
+                <button
+                  className={`subtab ${showcaseFilter === 'pending' ? 'active' : ''}`}
+                  onClick={() => setShowcaseFilter('pending')}
+                >
+                  Pendentes ({pendingShowcaseCount})
+                </button>
+                <button
+                  className={`subtab ${showcaseFilter === 'approved' ? 'active' : ''}`}
+                  onClick={() => setShowcaseFilter('approved')}
+                >
+                  Aprovados ({studio.showcases.filter((s) => s.status === 'approved').length})
+                </button>
               </div>
             </div>
 
-            {studio.showcases.length === 0 ? (
-              <div className="empty-state">Nenhum Showcase publicado ainda.</div>
-            ) : (
-              studio.showcases.map((item) => {
+            {(() => {
+              const visibleShowcases = studio.showcases.filter((s) => {
+                if (showcaseFilter === 'pending') return s.status !== 'approved';
+                if (showcaseFilter === 'approved') return s.status === 'approved';
+                return true;
+              });
+              if (visibleShowcases.length === 0) {
+                return <div className="empty-state">Nenhum Showcase neste filtro.</div>;
+              }
+              return visibleShowcases.map((item) => {
                 const dept = deptById.get(item.departmentId);
+                const isApproved = item.status === 'approved';
                 return (
-                  <div key={item.id} className="panel">
+                  <div
+                    key={item.id}
+                    className="panel"
+                    style={isApproved ? { opacity: 0.86 } : undefined}
+                  >
                     <div className="row-between" style={{ marginBottom: 8 }}>
                       <div className="row">
                         <span className="chip">
@@ -1553,16 +1644,16 @@ export default function App() {
                           className={`status-pill ${
                             item.status === 'pending_review'
                               ? 'waiting_director'
-                              : item.status === 'approved'
+                              : isApproved
                                 ? 'working'
                                 : 'reviewing'
                           }`}
                         >
                           {item.status === 'pending_review'
-                            ? 'Aguardando Diretor'
-                            : item.status === 'approved'
-                              ? 'Aprovado'
-                              : 'Ajustes Solicitados'}
+                            ? '🟡 Aguardando Diretor'
+                            : isApproved
+                              ? '✅ Aprovado'
+                              : '🟠 Ajustes Solicitados'}
                         </span>
                       </div>
                       <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{item.id}</span>
@@ -1574,14 +1665,16 @@ export default function App() {
                     {item.previewFiles.length > 0 && (
                       <div style={{ marginBottom: 10 }}>
                         <div style={{ fontSize: 11, color: 'var(--text-3)', marginBottom: 5 }}>
-                          Arquivos da entrega (clique para abrir):
+                          Arquivos da entrega (clique para inspecionar):
                         </div>
                         <div className="chip-list">
                           {item.previewFiles.map((file) => (
                             <button
                               key={file}
+                              type="button"
                               className="chip clickable"
-                              onClick={() => openWorkspaceFile(file)}
+                              onClick={() => void previewFileInModal(file)}
+                              title={`Ler ${file} dentro do FepoRag Studio`}
                             >
                               <FileText size={11} /> {file}
                             </button>
@@ -1591,12 +1684,20 @@ export default function App() {
                     )}
 
                     {item.previewUrl && (
-                      <div style={{ marginBottom: 10 }}>
+                      <div className="row" style={{ marginBottom: 10 }}>
                         <button
+                          type="button"
                           className="btn btn-primary btn-sm"
-                          onClick={() => openPreviewUrl(item.previewUrl!)}
+                          onClick={() => void openPreviewUrl(item.previewUrl!)}
                         >
                           <ExternalLink size={12} /> Abrir Preview Jogável ({item.previewUrl})
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => void copyText(item.previewUrl!, 'URL do jogo')}
+                        >
+                          Copiar URL
                         </button>
                       </div>
                     )}
@@ -1610,36 +1711,73 @@ export default function App() {
                     <div className="card-stack" style={{ gap: 8 }}>
                       <input
                         className="input"
-                        placeholder="Feedback do Diretor (opcional ao aprovar, recomendado ao pedir ajustes)..."
+                        placeholder={
+                          isApproved
+                            ? 'Opcional: adicionar observação ou pedir ajuste posterior...'
+                            : 'Feedback do Diretor (opcional ao aprovar, obrigatório ao pedir ajustes)...'
+                        }
                         value={showcaseDrafts[item.id] ?? ''}
                         onChange={(e) =>
                           setShowcaseDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))
                         }
                       />
                       <div className="row">
+                        {!isApproved && (
+                          <button
+                            type="button"
+                            className="btn btn-success btn-sm"
+                            disabled={busy}
+                            onClick={() => void handleReviewShowcase(item, 'approved')}
+                          >
+                            <CheckCircle2 size={13} /> Aprovar Showcase
+                          </button>
+                        )}
                         <button
-                          className="btn btn-success btn-sm"
-                          disabled={busy}
-                          onClick={() => handleReviewShowcase(item, 'approved')}
-                        >
-                          <CheckCircle2 size={13} /> Aprovar Showcase
-                        </button>
-                        <button
+                          type="button"
                           className="btn btn-danger btn-sm"
                           disabled={busy}
-                          onClick={() => handleReviewShowcase(item, 'changes_requested')}
+                          onClick={() => void handleReviewShowcase(item, 'changes_requested')}
                         >
-                          Pedir Ajustes
+                          {isApproved ? 'Reabrir com Ajustes' : 'Pedir Ajustes'}
                         </button>
                       </div>
                     </div>
                   </div>
                 );
-              })
-            )}
+              });
+            })()}
           </div>
         )}
       </main>
+
+      {fileModal && (
+        <div className="modal-backdrop" onClick={() => setFileModal(null)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="row-between">
+              <div>
+                <strong style={{ fontSize: 13.5 }}>{fileModal.relativePath}</strong>
+                <div style={{ fontSize: 11, color: 'var(--text-2)' }}>
+                  {formatBytes(fileModal.bytes)}
+                  {fileModal.truncated ? ' · visualização truncada em 60 KB' : ''}
+                </div>
+              </div>
+              <div className="row">
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => void openWorkspaceFile(fileModal.relativePath)}
+                >
+                  <ExternalLink size={12} /> Abrir no Editor
+                </button>
+                <button type="button" className="btn btn-sm" onClick={() => setFileModal(null)}>
+                  <X size={12} /> Fechar
+                </button>
+              </div>
+            </div>
+            <pre className="modal-pre">{fileModal.content}</pre>
+          </div>
+        </div>
+      )}
 
       {toast && <div className="toast">{toast}</div>}
     </div>
