@@ -4,7 +4,7 @@ Este documento guia as rodadas de definição antes de começarmos a escrever o 
 
 ## Rodadas de Definição
 
-- [ ] **Rodada 1 — Universo, Lore & Identidade** (`docs/02-lore-e-universo.md`)
+- [x] **Rodada 1 — Universo, Lore & Identidade** (`docs/02-lore-e-universo.md`)
   - Universo original inspirado vs. fan-game direto
   - Tom visual e narrativo (acolhedor/maravilha, sombrio/gótico, aventura clássica)
   - Estrutura do mundo (academia, regiões externas, facções/casas, ameaça central)
