@@ -10,7 +10,7 @@ Este documento guia as rodadas de definição antes de começarmos a escrever o 
   - Estrutura do mundo (academia, regiões externas, facções/casas, ameaça central)
   - Papel do jogador e progressão de história
 
-- [ ] **Rodada 2 — Classes Mágicas, Atributos & Combate** (`docs/03-classes-e-combate.md`)
+- [x] **Rodada 2 — Classes Mágicas, Atributos & Combate** (`docs/03-classes-e-combate.md`)
   - Definição exata dos arquétipos (Tank, DPS 1, DPS 2, Suporte, Invocador)
   - Árvore de evolução (aprendiz → especialização → maestria)
   - Feeling do combate (estilo RO: cast time, pós-conjuração, elementos, posicionamento, combos)

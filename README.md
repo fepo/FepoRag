@@ -21,3 +21,4 @@ Nenhuma linha de código do jogo será escrita até que lore, classes, combate, 
 - [00 - Roadmap do Prospecto](docs/00-roadmap-prospecto.md)
 - [01 - Decisões Iniciais](docs/01-decisoes-iniciais.md)
 - [02 - Universo, Lore & Identidade](docs/02-lore-e-universo.md)
+- [03 - Classes Mágicas, Atributos & Combate](docs/03-classes-e-combate.md)
