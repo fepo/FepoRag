@@ -10,6 +10,14 @@ import {
 } from '@modelcontextprotocol/ext-apps/server';
 import { z } from 'zod';
 import { StudioStore } from './store.js';
+import { askLocalModel } from './ollama.js';
+import { getGameServerStatus, startGameServer, stopGameServer } from './game-server.js';
+import { withStudioState } from '../../../../packages/studio-core/src/state-lock.js';
+import { listStudioSkills, loadTaskSkillContext } from '../../../../packages/studio-core/src/skills.js';
+import { PIPELINE_TEMPLATES } from '../../../../packages/studio-core/src/pipelines.js';
+import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { promisify } from 'node:util';
 import {
   JevClient,
   evaluateSprintImprovements,
@@ -27,12 +35,17 @@ const departmentIdSchema = z.enum([
   'tech-lead',
   'core-engineer',
   'art-tech',
+  'pixel-artist',
   'ui-designer',
+  'audio-designer',
   'game-designer',
+  'item-designer',
+  'world-builder',
   'qa-engineer',
   'ops-watcher',
   'repo-auditor',
   'ux-reviewer',
+  'playtester',
 ]);
 
 const modelTierSchema = z.enum(['flash_lite', 'flash', 'pro']);
@@ -68,17 +81,126 @@ const repoRoot = resolveRepoRoot();
 const store = new StudioStore(repoRoot);
 const jevClient = new JevClient();
 
+interface RuntimeConfigView {
+  aiMode: 'auto' | 'deepseek_only';
+  deepseekModel: string;
+  fallbackActive: boolean;
+  fallbackReason: string | null;
+  fallbackActivatedAt: string | null;
+  fallbackUntil: string | null;
+  activeSprintRoster?: string[];
+  updatedAt: string;
+  updatedBy: string;
+}
+
+const DEFAULT_DEEPSEEK_MODEL = 'deepseek-r1:8b';
+
+function getRuntimeConfigPath(): string {
+  return path.join(repoRoot, 'studio', 'board', 'runtime-config.json');
+}
+
+async function readRuntimeConfigSafe(): Promise<RuntimeConfigView> {
+  const defaultModel =
+    process.env.DEEPSEEK_MODEL?.trim() ||
+    process.env.OLLAMA_MODEL?.trim() ||
+    DEFAULT_DEEPSEEK_MODEL;
+  try {
+    const raw = await fs.readFile(getRuntimeConfigPath(), 'utf-8');
+    const parsed = JSON.parse(raw) as Partial<RuntimeConfigView>;
+    const activeSprintRoster = Array.isArray(parsed.activeSprintRoster)
+      ? parsed.activeSprintRoster
+          .filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+          .map((id) => id.trim())
+      : undefined;
+    return {
+      aiMode: parsed.aiMode === 'deepseek_only' ? 'deepseek_only' : 'auto',
+      deepseekModel:
+        typeof parsed.deepseekModel === 'string' && parsed.deepseekModel.trim()
+          ? parsed.deepseekModel.trim()
+          : defaultModel,
+      fallbackActive: Boolean(parsed.fallbackActive),
+      fallbackReason: typeof parsed.fallbackReason === 'string' ? parsed.fallbackReason : null,
+      fallbackActivatedAt:
+        typeof parsed.fallbackActivatedAt === 'string' ? parsed.fallbackActivatedAt : null,
+      fallbackUntil: typeof parsed.fallbackUntil === 'string' ? parsed.fallbackUntil : null,
+      ...(activeSprintRoster && activeSprintRoster.length > 0 ? { activeSprintRoster } : {}),
+      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
+      updatedBy: typeof parsed.updatedBy === 'string' ? parsed.updatedBy : 'system',
+    };
+  } catch {
+    return {
+      aiMode: 'auto',
+      deepseekModel: defaultModel,
+      fallbackActive: false,
+      fallbackReason: null,
+      fallbackActivatedAt: null,
+      fallbackUntil: null,
+      updatedAt: new Date().toISOString(),
+      updatedBy: 'system',
+    };
+  }
+}
+
+async function writeRuntimeConfigPatch(input: {
+  aiMode: 'auto' | 'deepseek_only';
+  deepseekModel?: string;
+}): Promise<RuntimeConfigView> {
+  return withStudioState(repoRoot, async () => {
+    const current = await readRuntimeConfigSafe();
+    const next: RuntimeConfigView = {
+      ...current,
+      aiMode: input.aiMode,
+      deepseekModel: input.deepseekModel?.trim() || current.deepseekModel,
+      ...(input.aiMode === 'auto'
+        ? {
+            fallbackActive: false,
+            fallbackReason: null,
+            fallbackActivatedAt: null,
+            fallbackUntil: null,
+          }
+        : {}),
+      updatedAt: new Date().toISOString(),
+      updatedBy: 'director_studio_ui',
+    };
+    const targetPath = getRuntimeConfigPath();
+    await fs.mkdir(path.dirname(targetPath), { recursive: true });
+    const tmp = `${targetPath}.${randomUUID()}.tmp`;
+    try {
+      await fs.writeFile(tmp, `${JSON.stringify(next, null, 2)}\n`, 'utf-8');
+      await fs.rename(tmp, targetPath);
+    } finally {
+      await fs.unlink(tmp).catch(() => {});
+    }
+    return next;
+  });
+}
+
 const server = new McpServer({
   name: 'feporag-studio',
   version: '0.2.0',
 });
+
+registerAppTool(
+  server,
+  'studio_list_skills',
+  {
+    title: 'Listar skills do estúdio',
+    description: 'Lista nomes e descrições das skills locais para selecionar em skillIds ao criar uma tarefa.',
+    inputSchema: {},
+    _meta: { ui: { visibility: ['model', 'app'] } },
+  },
+  async () => {
+    const skills = await listStudioSkills(repoRoot);
+    return { content: [{ type: 'text', text: JSON.stringify(skills) }], structuredContent: { skills } };
+  },
+);
 
 registerAppResource(
   server,
   'FepoRag Studio UI',
   APP_URI,
   {
-    description: 'Painel interativo do Diretor para gerenciar os 7 departamentos agênticos do FepoRag.',
+    description: 'Painel interativo do Diretor para gerenciar os 14 departamentos agênticos do FepoRag.',
     mimeType: RESOURCE_MIME_TYPE,
     _meta: {
       ui: {
@@ -121,6 +243,25 @@ async function buildStudioSummaryText() {
 
 registerAppTool(
   server,
+  'studio_local_assist',
+  {
+    title: 'Consultar modelo local',
+    description: 'Pede ao modelo local do Ollama (ex.: qwen3:8b, qwen2.5-coder:7b ou deepseek-r1:8b) um rascunho, resumo ou análise breve. O agente decide como aplicar a resposta.',
+    inputSchema: {
+      departmentId: departmentIdSchema,
+      prompt: z.string().min(1).max(8000),
+      context: z.string().max(12000).optional(),
+      model: z.string().min(1).max(100).optional(),
+    },
+    _meta: { ui: { visibility: ['model'] } },
+  },
+  async ({ departmentId, prompt, context, model }) => ({
+    content: [{ type: 'text', text: await askLocalModel(departmentId, prompt, context, model) }],
+  }),
+);
+
+registerAppTool(
+  server,
   'open_feporag_studio',
   {
     title: 'FepoRag Studio',
@@ -149,11 +290,18 @@ registerAppTool(
     },
   },
   async (args) => {
-    const [state, { text }] = await Promise.all([store.getState(), buildStudioSummaryText()]);
+    const [state, { text }, gameServer, runtimeConfig] = await Promise.all([
+      store.getState(),
+      buildStudioSummaryText(),
+      getGameServerStatus().catch(() => null),
+      readRuntimeConfigSafe(),
+    ]);
     return {
       content: [{ type: 'text', text }],
       structuredContent: {
         ...state,
+        ...(gameServer ? { gameServer } : {}),
+        runtimeConfig,
         initialTab: args?.tab ?? 'office',
         initialDepartmentId: args?.departmentId ?? 'tech-lead',
       },
@@ -186,10 +334,19 @@ registerAppTool(
   async (args) => {
     const scope = args?.scope ?? 'summary';
     if (scope === 'full') {
-      const [state, { text }] = await Promise.all([store.getState(), buildStudioSummaryText()]);
+      const [state, { text }, gameServer, runtimeConfig] = await Promise.all([
+        store.getState(),
+        buildStudioSummaryText(),
+        getGameServerStatus().catch(() => null),
+        readRuntimeConfigSafe(),
+      ]);
       return {
         content: [{ type: 'text', text }],
-        structuredContent: { ...state },
+        structuredContent: {
+          ...state,
+          ...(gameServer ? { gameServer } : {}),
+          runtimeConfig,
+        },
       };
     }
 
@@ -233,8 +390,11 @@ registerAppTool(
       priority: z.enum(['low', 'medium', 'high']).optional(),
       acceptedByDirector: z.boolean().optional(),
       dependsOn: z.array(z.string()).optional(),
+      skillIds: z.array(z.string()).max(3).optional().describe('Skills locais para carregar antes de iniciar a tarefa.'),
       description: z.string().optional(),
       acceptanceCriteria: z.array(z.string()).optional(),
+      reviewPolicy: z.enum(['technical', 'director']).optional().describe('Somente na criação. Use technical quando todos os critérios forem verificáveis pelos checks.'),
+      verificationChecks: z.array(z.enum(['typecheck', 'test', 'validate:content', 'qa', 'playtest'])).optional(),
       includeFullState: z.boolean().optional(),
     },
     _meta: {
@@ -244,6 +404,9 @@ registerAppTool(
     },
   },
   async ({ includeFullState, ...args }) => {
+    if ((args.reviewPolicy || args.verificationChecks) && args.id && (await store.readTasks()).some((task) => task.id === args.id)) {
+      throw new Error('Para alterar a política de uma tarefa existente, use a configuração do Diretor.');
+    }
     const task = await store.upsertTask(args);
     const structuredContent = includeFullState
       ? { ...(await store.getState()), lastTaskId: task.id }
@@ -294,7 +457,7 @@ registerAppTool(
   {
     title: 'Enviar item para a Inbox do Diretor',
     description:
-      'Permite que um departamento faça uma pergunta criativa, peça aprovação ou proponha uma regra de auto-melhoria para o seu IDENTITY.md.',
+      'Envia APENAS perguntas criativas, decisões estéticas/lore/pilares/milestone ou propostas de auto-melhoria para o IDENTITY.md que exijam o Diretor humano. NUNCA use para erros técnicos, falhas de build/typecheck, pastas ausentes ou conflitos de integração — corrija proativamente ou delegue via studio_upsert_task / studio_dispatch_queue / mensagem interna.',
     inputSchema: {
       type: z.enum(['question', 'approval', 'self-improvement']),
       departmentId: departmentIdSchema,
@@ -364,6 +527,65 @@ registerAppTool(
       ],
       structuredContent,
     };
+  },
+);
+
+registerAppTool(
+  server,
+  'studio_submit_task',
+  {
+    title: 'Enviar tarefa para revisão',
+    description: 'Registra os arquivos da entrega para revisão independente pelo Cronos.',
+    inputSchema: { taskId: z.string().min(1), files: z.array(z.string().min(1)).min(1) },
+    _meta: { ui: { visibility: ['model', 'app'] } },
+  },
+  async ({ taskId, files }) => {
+    const task = await store.submitTaskDelivery(taskId, files);
+    return { content: [{ type: 'text', text: `${task.id} enviada para revisão.` }], structuredContent: { task } };
+  },
+);
+
+registerAppTool(
+  server,
+  'director_configure_task_review',
+  {
+    title: 'Definir revisão da tarefa',
+    description: 'Define o tipo de aceite e as verificações antes da primeira entrega.',
+    inputSchema: {
+      taskId: z.string().min(1),
+      policy: z.enum(['technical', 'director']),
+      checks: z.array(z.enum(['typecheck', 'test', 'validate:content', 'qa', 'playtest'])),
+      includeFullState: z.boolean().optional(),
+    },
+    _meta: { ui: { visibility: directorVisibility } },
+  },
+  async ({ taskId, policy, checks, includeFullState }) => {
+    const task = await store.configureTaskReview(taskId, policy, checks);
+    const structuredContent = includeFullState
+      ? { ...(await store.getState()), task }
+      : { ok: true, task };
+    return { content: [{ type: 'text', text: `Revisão de ${task.id} configurada.` }], structuredContent };
+  },
+);
+
+registerAppTool(
+  server,
+  'director_approve_task',
+  {
+    title: 'Aprovar tarefa pelo Diretor',
+    description: 'Conclui uma tarefa em revisão após avaliação do Diretor.',
+    inputSchema: {
+      taskId: z.string().min(1),
+      includeFullState: z.boolean().optional(),
+    },
+    _meta: { ui: { visibility: directorVisibility } },
+  },
+  async ({ taskId, includeFullState }) => {
+    const task = await store.approveTaskByDirector(taskId);
+    const structuredContent = includeFullState
+      ? { ...(await store.getState()), task }
+      : { ok: true, task };
+    return { content: [{ type: 'text', text: `${task.id} concluída pelo Diretor.` }], structuredContent };
   },
 );
 
@@ -744,12 +966,13 @@ registerAppTool(
       // docs opcional
     }
 
+    const skillContext = await loadTaskSkillContext(repoRoot, task, state.tasks);
     const pruned = await pruneContextBlocks(jevClient, {
       taskTitle: title,
       taskDescription: description,
       blocks,
       maxBlocks: 6,
-      maxChars: 5600,
+      maxChars: Math.max(0, 5600 - skillContext.length),
     });
 
     const parent = task?.parentAgentId
@@ -772,9 +995,10 @@ registerAppTool(
       '',
       '### Contexto Cirúrgico Selecionado pelo Jev',
       ...pruned.selected.map((b) => `#### ${b.sourcePath} — ${b.title}\n${b.content}`),
+      ...(skillContext ? ['', skillContext] : []),
       '',
       `Ao concluir: valide/teste, atualize MEMORY.md/RETROSPECTIVES.md via studio_log_learning${
-        task ? `, mova ${task.id} para "review" via studio_upsert_task` : ''
+        task ? `, envie os arquivos de ${task.id} via studio_submit_task` : ''
       } e publique Showcase se houver entrega visível.`,
     ].join('\n');
 
@@ -807,7 +1031,7 @@ registerAppTool(
   {
     title: 'Revisão Jev da Sprint & Auto-Melhoria (Aegis + Cronos)',
     description:
-      'Avalia saúde da Sprint, utilidade dos 9 departamentos (Zero-Lixo) e lições em RETROSPECTIVES.md candidatas a regras permanentes em IDENTITY.md.',
+      'Avalia saúde da Sprint, utilidade dos 14 departamentos (Zero-Lixo) e lições em RETROSPECTIVES.md candidatas a regras permanentes em IDENTITY.md.',
     inputSchema: {
       staleMinutes: z.number().int().min(5).max(1440).optional(),
     },
@@ -836,12 +1060,27 @@ registerAppTool(
       };
     });
 
-    const sprintReview = await evaluateSprintImprovements(jevClient, {
+    const rawSprintReview = await evaluateSprintImprovements(jevClient, {
       milestone: state.orgChart.currentMilestone,
       departments: deptSnapshots,
       readyBacklogTaskIds: audit.readyToStart,
       stalledTaskIds: audit.stalled,
     });
+
+    const filteredCandidates = rawSprintReview.identityCandidates.filter((cand) => {
+      const normalized = cand.suggestedRule.trim().toLowerCase();
+      const identityText = (state.departmentDocs[cand.departmentId]?.identity ?? '').toLowerCase();
+      if (identityText.includes(normalized)) return false;
+      const alreadyInInbox = state.inbox.some(
+        (item) =>
+          item.departmentId === cand.departmentId &&
+          item.type === 'self-improvement' &&
+          (item.status === 'open' || item.status === 'approved') &&
+          (item.proposedIdentityRule ?? '').trim().toLowerCase() === normalized,
+      );
+      return !alreadyInInbox;
+    });
+    const sprintReview = { ...rawSprintReview, identityCandidates: filteredCandidates };
 
     return {
       content: [{ type: 'text', text: sprintReview.summary }],
@@ -850,6 +1089,257 @@ registerAppTool(
         backlogAudit: audit,
         sprintReview,
       },
+    };
+  },
+);
+
+registerAppTool(
+  server,
+  'studio_post_message',
+  {
+    title: 'Enviar mensagem interna entre departamentos',
+    description:
+      'Registra uma mensagem curta e estruturada no barramento studio/board/agent-messages.json (ex.: contract_request para Orion, bug_report para Kael, asset_request para Milo/Bardo).',
+    inputSchema: {
+      from: departmentIdSchema,
+      to: departmentIdSchema,
+      kind: z.enum(['contract_request', 'bug_report', 'asset_request', 'handoff_note', 'tech_escalation', 'answer']),
+      title: z.string().min(3).max(140),
+      body: z.string().min(3).max(2000),
+      taskId: z.string().optional(),
+      files: z.array(z.string()).max(12).optional(),
+    },
+    _meta: { ui: { visibility: ['model', 'app'] } },
+  },
+  async (args) => {
+    const msg = await store.postAgentMessage(args);
+    return {
+      content: [{ type: 'text', text: `Mensagem ${msg.id} enviada: ${msg.from} → ${msg.to} (${msg.kind}).` }],
+      structuredContent: { message: msg },
+    };
+  },
+);
+
+registerAppTool(
+  server,
+  'studio_list_messages',
+  {
+    title: 'Listar mensagens internas entre departamentos',
+    description: 'Lista mensagens abertas ou todas as mensagens do barramento inter-agentes.',
+    inputSchema: {
+      to: departmentIdSchema.optional(),
+      status: z.enum(['open', 'resolved']).optional(),
+    },
+    _meta: { ui: { visibility: ['model', 'app'] } },
+  },
+  async (args) => {
+    const all = await store.readAgentMessages();
+    const filtered = all.filter((m) => (!args?.to || m.to === args.to) && (!args?.status || m.status === args.status));
+    return {
+      content: [{ type: 'text', text: `${filtered.length} mensagem(ns) encontrada(s).` }],
+      structuredContent: { messages: filtered },
+    };
+  },
+);
+
+registerAppTool(
+  server,
+  'studio_resolve_message',
+  {
+    title: 'Resolver mensagem interna',
+    description: 'Marca uma mensagem interna como resolvida com uma resposta breve.',
+    inputSchema: {
+      id: z.string().min(1),
+      reply: z.string().max(1000).optional(),
+      includeFullState: z.boolean().optional(),
+    },
+    _meta: { ui: { visibility: ['model', 'app'] } },
+  },
+  async ({ includeFullState, ...args }) => {
+    const msg = await store.resolveAgentMessage(args);
+    const structuredContent = includeFullState
+      ? { ...(await store.getState()), message: msg }
+      : { message: msg };
+    return {
+      content: [{ type: 'text', text: `Mensagem ${msg.id} resolvida.` }],
+      structuredContent,
+    };
+  },
+);
+
+registerAppTool(
+  server,
+  'studio_game_server_status',
+  {
+    title: 'Status do servidor do jogo local',
+    description: 'Verifica se o servidor de teste do jogo (http://localhost:5173) está ativo.',
+    inputSchema: {},
+    _meta: { ui: { visibility: ['model', 'app'] } },
+  },
+  async () => {
+    const gameServer = await getGameServerStatus();
+    return {
+      content: [{ type: 'text', text: `Servidor do jogo: ${gameServer.running ? 'online' : 'offline'} (${gameServer.url}).` }],
+      structuredContent: { gameServer },
+    };
+  },
+);
+
+registerAppTool(
+  server,
+  'director_start_game_server',
+  {
+    title: 'Build e servidor do jogo local',
+    description: 'Executa npm run build:client e serve apps/client/dist em http://localhost:5173 (encerra automaticamente ao fechar o navegador).',
+    inputSchema: {},
+    _meta: { ui: { visibility: directorVisibility } },
+  },
+  async () => {
+    const gameServer = await startGameServer(repoRoot);
+    return {
+      content: [{ type: 'text', text: `Build concluído e jogo disponível em ${gameServer.url}.` }],
+      structuredContent: { gameServer },
+    };
+  },
+);
+
+registerAppTool(
+  server,
+  'director_stop_game_server',
+  {
+    title: 'Parar servidor do jogo local',
+    description: 'Encerra o servidor do jogo iniciado pelo FepoRag Studio.',
+    inputSchema: {},
+    _meta: { ui: { visibility: directorVisibility } },
+  },
+  async () => {
+    const gameServer = await stopGameServer();
+    return {
+      content: [{ type: 'text', text: `Servidor do jogo: ${gameServer.running ? 'online' : 'offline'}.` }],
+      structuredContent: { gameServer },
+    };
+  },
+);
+
+registerAppTool(
+  server,
+  'studio_get_runtime_config',
+  {
+    title: 'Ler configuração de motor IA',
+    description: 'Lê studio/board/runtime-config.json com o modo ativo (auto vs local/deepseek_only), roster da sprint e status de failover.',
+    inputSchema: {},
+    _meta: { ui: { visibility: ['model', 'app'] } },
+  },
+  async () => {
+    const runtimeConfig = await readRuntimeConfigSafe();
+    return {
+      content: [{ type: 'text', text: `Motor IA: ${runtimeConfig.aiMode} (${runtimeConfig.deepseekModel}), failover=${runtimeConfig.fallbackActive}.` }],
+      structuredContent: { runtimeConfig },
+    };
+  },
+);
+
+registerAppTool(
+  server,
+  'director_set_ai_mode',
+  {
+    title: 'Alternar motor de IA da agência',
+    description: 'Alterna entre modo auto (Nuvem → failover local Ollama) e deepseek_only (100% local Ollama).',
+    inputSchema: {
+      aiMode: z.enum(['auto', 'deepseek_only']),
+      deepseekModel: z.string().min(1).max(120).optional(),
+    },
+    _meta: { ui: { visibility: directorVisibility } },
+  },
+  async ({ aiMode, deepseekModel }) => {
+    const runtimeConfig = await writeRuntimeConfigPatch({ aiMode, deepseekModel });
+    return {
+      content: [{ type: 'text', text: `Motor IA alterado para ${runtimeConfig.aiMode} (${runtimeConfig.deepseekModel}).` }],
+      structuredContent: { runtimeConfig },
+    };
+  },
+);
+
+registerAppTool(
+  server,
+  'studio_write_architect_spec',
+  {
+    title: 'Gravar mini-spec do Arquiteto (Maestro)',
+    description:
+      'Anexa a uma tarefa um plano cirúrgico (arquivos-alvo + instruções exatas) para o executor local Qwen rodar a custo zero.',
+    inputSchema: {
+      taskId: z.string().min(1),
+      targetFiles: z.array(z.string().min(1)).min(1).max(12),
+      plan: z.string().min(10).max(4000),
+      authoredBy: z.string().max(80).optional(),
+    },
+    _meta: { ui: { visibility: ['model', 'app'] } },
+  },
+  async ({ taskId, targetFiles, plan, authoredBy }) => {
+    const task = await store.saveArchitectSpec(taskId, { targetFiles, plan, authoredBy });
+    return {
+      content: [{ type: 'text', text: `Spec gravada em ${task.id} (${task.architectSpec?.targetFiles.length} arquivo(s)).` }],
+      structuredContent: { task },
+    };
+  },
+);
+
+registerAppTool(
+  server,
+  'studio_get_task_diff',
+  {
+    title: 'Diff enxuto de uma tarefa',
+    description: 'Retorna `git diff HEAD` limitado aos arquivos da última entrega (ou da spec/escopo) para revisão barata.',
+    inputSchema: { taskId: z.string().min(1), maxChars: z.number().int().min(500).max(30000).optional() },
+    _meta: { ui: { visibility: ['model', 'app'] } },
+  },
+  async ({ taskId, maxChars }) => {
+    const task = (await store.readTasks()).find((t) => t.id === taskId);
+    if (!task) throw new Error(`Tarefa não encontrada: ${taskId}`);
+    const files = task.deliveries?.at(-1)?.files ?? task.architectSpec?.targetFiles ?? task.autonomy?.targetFiles ?? [];
+    if (!files.length) return { content: [{ type: 'text', text: 'Sem arquivos associados à tarefa.' }] };
+    const { stdout } = await promisify(execFile)('git', ['-C', repoRoot, '--literal-pathspecs', 'diff', '--no-ext-diff', 'HEAD', '--', ...files], { maxBuffer: 4_000_000, windowsHide: true });
+    const limit = maxChars ?? 12000;
+    const text = stdout.length > limit ? `${stdout.slice(0, limit)}\n...[diff truncado]` : stdout || '(sem diferenças)';
+    return { content: [{ type: 'text', text }], structuredContent: { files } };
+  },
+);
+
+registerAppTool(
+  server,
+  'studio_list_pipelines',
+  {
+    title: 'Listar pipelines de feature',
+    description: 'Lista templates de pipeline (DAG de tarefas entre departamentos).',
+    inputSchema: {},
+    _meta: { ui: { visibility: ['model', 'app'] } },
+  },
+  async () => ({
+    content: [{ type: 'text', text: JSON.stringify(PIPELINE_TEMPLATES) }],
+    structuredContent: { templates: PIPELINE_TEMPLATES },
+  }),
+);
+
+registerAppTool(
+  server,
+  'studio_create_pipeline',
+  {
+    title: 'Criar pipeline de feature',
+    description: 'Cria o DAG de tarefas de um template (idempotente por slug).',
+    inputSchema: {
+      templateId: z.enum(['new_class', 'new_map_ring', 'new_item_set', 'visual_polish', 'bugfix_simulation']),
+      slug: z.string().regex(/^[a-z0-9][a-z0-9-]{1,40}$/),
+      titlePrefix: z.string().min(2).max(80),
+      summary: z.string().min(3).max(600),
+      milestone: z.string().max(120).optional(),
+    },
+    _meta: { ui: { visibility: ['model', 'app'] } },
+  },
+  async (args) => {
+    const tasks = await store.createFeaturePipeline(args);
+    return {
+      content: [{ type: 'text', text: `Pipeline ${args.slug}: ${tasks.map((t) => t.id).join(', ')}` }],
+      structuredContent: { tasks },
     };
   },
 );

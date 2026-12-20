@@ -10,22 +10,30 @@ Mantemos **um único monorepo público (`FepoRag`)** para evitar caos de sincron
 FepoRag/
 ├── studio/
 │   ├── company-charter.md           # Constituição do estúdio (Semáforo, handoffs, auto-melhoria)
-│   ├── org-chart.json               # Organograma vivo dos 9 cargos e fronteiras de pasta
-│   ├── model-routing.json           # Roteamento de modelos e diretrizes de economia de tokens
+│   ├── org-chart.json               # Organograma vivo dos 14 cargos e fronteiras de pasta
+│   ├── model-routing.json           # Roteamento de modelos e diretrizes de economia de tokens (v2.0)
 │   ├── board/tasks.json             # Quadro Kanban das Sprints / Milestones
 │   ├── board/dispatch-queue.json    # Fila de despacho e tarefas automatizadas do estúdio
+│   ├── board/runtime-config.json    # Modo de IA (auto/local) e activeSprintRoster da Sprint
+│   ├── board/agent-messages.json    # Mensagens inter-agentes (handoff, bug, contrato, escalada)
+│   ├── board/standup.md             # Standup determinístico Tier 0 liderado por Orion
 │   ├── inbox-director/items.json    # Perguntas, aprovações e propostas de auto-melhoria pro Diretor
 │   ├── showcases/items.json         # Vitrine de demos, prints e marcos entregues pelos departamentos
 │   └── departments/
-│       ├── tech-lead/               # Memória isolada do Arquiteto / Tech Lead
-│       ├── core-engineer/           # Memória isolada do Engenheiro de Simulação & Combate
-│       ├── art-tech/                # Memória isolada do Artista Técnico HD-2D & Pixel Art
-│       ├── ui-designer/             # Memória isolada do Designer de UI/UX MMORPG & Áudio
-│       ├── game-designer/           # Memória isolada do Game Designer, Lore & Balanceamento
-│       ├── qa-engineer/             # Memória isolada de QA & Simulação Automatizada
-│       ├── ops-watcher/             # Memória isolada do Ops Watcher / Cronos (Guardião de Fluxo)
-│       ├── repo-auditor/            # Memória isolada do Repo Auditor / Aegis (Zero-Lixo & Decisões)
-│       └── ux-reviewer/             # Memória isolada da UX Reviewer / Iris (Beleza HD-2D & UI)
+│       ├── tech-lead/               # Orion — Arquiteto & Tech Lead
+│       ├── core-engineer/           # Kael — Engenheiro de Simulação & Combate
+│       ├── art-tech/                # Lyra — Artista Técnica HD-2D & Iluminação
+│       ├── pixel-artist/            # Milo — Artista de Sprites & Pixel Art HD-2D
+│       ├── ui-designer/             # Vega — Designer de UI/UX MMORPG & Save
+│       ├── audio-designer/          # Bardo — Compositor Procedural & SFX Arcanos
+│       ├── game-designer/           # Soren — Game Designer, Lore & Balanceamento
+│       ├── item-designer/           # Kira — Artesã de Itens, Relíquias & Ícones
+│       ├── world-builder/           # Atlas — Construtor de Mapas, NPCs & Quests
+│       ├── qa-engineer/             # Nora — QA & Simulação Automatizada
+│       ├── playtester/              # Ronan — Playtester Ativo & Avaliador Ragnarok
+│       ├── ops-watcher/             # Cronos — Guardião de Backlog & Fluxo (Tier 0)
+│       ├── repo-auditor/            # Aegis — Auditor de Repo & Zero-Lixo (Tier 0 / Milestone)
+│       └── ux-reviewer/             # Iris — Revisora de UI/UX & Beleza HD-2D
 ├── packages/
 │   ├── studio-core/                 # Núcleo compartilhado de estado e manipulação do estúdio
 │   └── studio-jev/                  # Ponte determinística JEV (JSON Evaluation/Validation) & Tier 0
@@ -47,25 +55,30 @@ Cada departamento em `studio/departments/<id>/` possui 3 arquivos vivos:
 
 | Departamento | Nome / Cargo | Pode Editar Livremente (🟢) | Requer Handoff / Proibido Editar Diretamente |
 | :--- | :--- | :--- | :--- |
-| `tech-lead` | **Arquiteto / Tech Lead** | `packages/shared/`, raiz do monorepo, `docs/06-*`, `studio/board/` | Não altera lógica fina de combate nem shaders sem alinhar com o dono |
-| `core-engineer` | **Engenheiro de Simulação & Combate** | `packages/game-core/`, testes de `game-core` | Não edita UI React, Three.js ou `packages/content` (exceto fixtures de teste) |
-| `art-tech` | **Artista Técnico HD-2D & Pixel Art** | `apps/client/renderer/`, `apps/client/sprites/`, `apps/client/assets/`, scripts de sprites em `tools/art/` | Não altera regras de combate nem fórmulas de dano |
-| `ui-designer` | **Designer de UI/UX MMORPG & Áudio** | `apps/client/ui/`, `apps/client/audio/`, `apps/client/storage/` | Não altera simulação em `game-core` nem renderizador 3D |
-| `game-designer` | **Game Designer, Lore & Balanceamento** | `packages/content/`, `docs/02-*` a `docs/05-*` | Não altera código da engine; pede novas mecânicas via card no Kanban para `core-engineer` |
-| `qa-engineer` | **QA & Simulação Automatizada** | `tools/`, suítes de testes E2E/integração, relatórios de QA | Reporta bugs no Kanban em vez de maquiar testes para passar |
-| `ops-watcher` | **Cronos — Guardião de Backlog & Fluxo** | `studio/board/tasks.json` (metadados de fluxo), `studio/departments/ops-watcher/` | **Nunca interrompe** executores em foco nem edita código do jogo (`packages/`, `apps/`) |
-| `repo-auditor` | **Aegis — Auditor de Repo, Decisões & Zero-Lixo** | `studio/departments/repo-auditor/`, `docs/reviews/` | Abre faxinas no Kanban ou alertas na Inbox; opera em `flash_lite` + camada Tier 0/JEV |
-| `ux-reviewer` | **Iris — Revisora de UI/UX & Beleza HD-2D** | `studio/departments/ux-reviewer/`, `docs/reviews/` | Audita a UI do jogo, a UI do Estúdio e a estética HD-2D (`flash`), sem sobrescrever código dos donos sem handoff |
+| `tech-lead` | **Orion — Arquiteto & Tech Lead** | `packages/shared/`, `package.json`, `tsconfig.base.json`, `docs/06-*`, `docs/08-*`, `studio/board/` | Não edita `apps/client/src/{renderer,sprites,ui,audio}/` nem `packages/content/` |
+| `core-engineer` | **Kael — Engenheiro de Simulação & Combate** | `packages/game-core/` | Não edita `apps/client/` nem `packages/content/` |
+| `art-tech` | **Lyra — Artista Técnica HD-2D & Iluminação** | `apps/client/src/renderer/` | Não edita `game-core`, `shared`, `sprites`, `ui` ou `audio` |
+| `pixel-artist` | **Milo — Artista de Sprites & Pixel Art HD-2D** | `apps/client/src/sprites/`, `apps/client/assets/`, `tools/art/` | Não edita `game-core`, `shared`, `renderer`, `ui` nem `sprites/items/` / `assets/items/` |
+| `ui-designer` | **Vega — Designer de UI/UX MMORPG & Save** | `apps/client/src/ui/`, `apps/client/src/storage/` | Não edita `game-core`, `renderer` ou `audio` |
+| `audio-designer` | **Bardo — Compositor Procedural & SFX Arcanos** | `apps/client/src/audio/` | Não edita `game-core`, `shared`, `renderer`, `ui` nem itens |
+| `game-designer` | **Soren — Game Designer, Lore & Balanceamento** | `packages/content/{classes,spells,monsters,seals,houses}.json`, `docs/02-*`, `docs/03-*`, `docs/05-*` | Não edita `packages/game-core/`, `apps/client/` nem `packages/content/items.json` |
+| `item-designer` | **Kira — Artesã de Itens, Relíquias & Ícones** | `packages/content/items.json`, `apps/client/src/sprites/items/`, `apps/client/assets/items/`, `studio/departments/item-designer/` | Não edita outros JSONs de conteúdo nem `game-core`/`shared`/`renderer`/`ui`/`audio` |
+| `world-builder` | **Atlas — Construtor de Mapas, NPCs & Quests** | `packages/content/{maps,npcs,quests,dialogues}.json` | Não edita `packages/game-core/` nem `apps/client/` |
+| `qa-engineer` | **Nora — QA & Simulação Automatizada** | `tools/qa/`, `tests/` | Não edita `packages/content/`; gate técnico `review → done` |
+| `playtester` | **Ronan — Playtester Ativo & Avaliador Ragnarok** | `tools/playtest/`, `docs/playtests/`, `studio/departments/playtester/` | Não edita `game-core`, `shared`, `apps/client/` nem `packages/content/` |
+| `ops-watcher` | **Cronos — Guardião de Backlog & Fluxo (Tier 0)** | `studio/board/tasks.json`, `studio/departments/ops-watcher/` | Determinístico (0 tokens) em `cronos-dispatcher.ts`; nunca edita `packages/` ou `apps/` |
+| `repo-auditor` | **Aegis — Auditor de Repo & Zero-Lixo (Tier 0)** | `studio/departments/repo-auditor/`, `docs/reviews/` | Ativado via `npm run qa:hygiene` e fechamento de Milestone; nunca edita `packages/` ou `apps/` |
+| `ux-reviewer` | **Iris — Revisora de UI/UX & Beleza HD-2D** | `studio/departments/ux-reviewer/`, `docs/reviews/` | Revisa UI/Arte/Sprites/Itens abrindo tarefas acionáveis; não edita `game-core` ou `shared` |
 
-### Economia de Tokens, Roteamento de Modelos & Ponte JEV
-Definida em `studio/model-routing.json`:
-- **Regra Permanente do Diretor:** Toda atualização contínua de documentação (`README.md`, `docs/*.md`, guias, changelogs) deve rodar **sempre no modelo mais barato (`flash_lite`)**, delegando via subagente `flash_lite` quando necessário.
-- **Ponte JEV (`packages/studio-jev/`):** Ativa para execução determinística (Tier 0 — 0 tokens) em validações Zod, detecção de código/arquivos mortos e simulações de balanceamento.
-- **Tier 0 (Determinístico / JEV — 0 tokens):** validações Zod, detecção de código/arquivos mortos, simulações de balanceamento e avaliações em larga escala via JEV.
-- **Tier 1 (`flash_lite`):** varreduras amplas do repositório (`Aegis`), auditoria de backlog (`Cronos`), checklists e edições mecânicas.
-- **Tier 2 (`flash`):** implementação bem especificada (`Vega`, `Soren`, `Nora`) e revisão de UI/UX (`Iris`).
-- **Tier 3 (`pro`):** arquitetura central (`Orion`), motor de simulação/combate (`Kael`) e renderização HD-2D/shaders (`Lyra`).
-- Todos os agentes podem delegar subtarefas para camadas mais baratas informando explicitamente o `Model` adequado.
+### Economia de Tokens, Roteamento Dual Local & Ponte JEV
+Definida em `studio/model-routing.json` (v2.0):
+- **Regra Permanente do Diretor:** Toda atualização contínua de documentação (`README.md`, `docs/*.md`, guias, changelogs) deve rodar **sempre no modelo mais barato (`flash_lite`)**.
+- **Ponte JEV (`packages/studio-jev/`):** Execução determinística (Tier 0 — 0 tokens) para triagem, poda de contexto, validações Zod e revisão de sprint.
+- **Tier 0 (Determinístico — 0 tokens):** `validate:content`, `qa:hygiene`, `npm run playtest`, `Cronos` (`cronos-dispatcher.ts`) e `studio-standup.ts`.
+- **Tier 1 (Local Dual Qwen / `flash_lite`):** 1 slot serializado na GPU local alternando entre `qwen2.5-coder:7b` (código/JSON/testes) e `qwen3:8b` (design/lore/playtest/triagem); fallback `deepseek-r1:8b` quando cota nuvem esgotar.
+- **Tier 2 (`flash`):** implementação bem especificada (`Vega`, `Soren`, `Nora`) e revisão ergonômica (`Iris`).
+- **Tier 3 (`pro`):** arquitetura central (`Orion`), simulação/combate (`Kael`) e renderização HD-2D/shaders (`Lyra`).
+- **Focus Roster (`activeSprintRoster`):** definido em `studio/board/runtime-config.json` para focar a GPU local no núcleo da Sprint ativa; departamentos fora do roster acordam apenas via handoff direto ou prioridade `high`.
 
 ### Regra de Agente Pai & Foco Ininterrupto
 - **1 Executor Focado (`departmentId`) + 1 Agente Pai (`parentAgentId`)** em toda tarefa aceita pelo Diretor: o executor trabalha com total autonomia e individualidade sem ser interrompido; o Agente Pai acompanha dependências, revisão e fechamento para nenhuma tarefa se perder.
@@ -122,7 +135,7 @@ A empresa é um organismo vivo, mas **enxuto** — nunca pode acumular código m
 Implementado em `apps/director-bot/`, o **FepoBot CTO** oferece controle operacional completo via Telegram para o Game Director:
 - **Botões Inline de Inbox / Showcases:** interações rápidas para aprovar propostas de auto-melhoria, responder dúvidas dos departamentos e revisar Showcases diretamente do celular.
 - **Relatórios Proativos do CTO:** notificações automáticas filtradas e validadas através da ponte JEV (`packages/studio-jev/`) sobre o progresso das Sprints.
-- **Comando `/cto`:** status executivo em tempo real de todos os 9 departamentos.
+- **Comando `/cto`:** status executivo em tempo real de todos os 14 departamentos.
 - **Segurança & Trava 🔴 com PIN:** restrição de comandos destrutivos e aprovação de milestones críticas protegida por PIN exclusivo do Diretor.
 - **Despacho Autônomo via Cronos + `ConversationService`:** agendamento de verificações de backlog e disparo automatizado de tarefas em paralelo via Cronos (`ops-watcher`).
 
@@ -131,8 +144,9 @@ Implementado em `apps/director-bot/`, o **FepoBot CTO** oferece controle operaci
 O painel **FepoRag Studio** é um **MCP App nativo do Antigravity** (empacotado como plugin local `feporag-studio`, com código-fonte versionado em `apps/studio-mcp/`):
 
 - **Abre no painel lateral (`aux_pane`) ou em tela cheia na barra lateral (`global`)** sem exigir API Key externa.
-- **4 Abas de Comando do Diretor:**
-  1. **Escritório (Cargos & Chat):** os 9 departamentos com avatar, status, pastas de propriedade, leitura ao vivo de `IDENTITY.md`, `MEMORY.md` e `RETROSPECTIVES.md`, e botão **Enviar Diretiva / Abrir Conversa** diretamente no Antigravity.
+- **5 Abas de Comando do Diretor:**
+  1. **Escritório (Cargos & Chat):** os 14 departamentos com avatar, status, marcador de **Sprint / Standby** (via `activeSprintRoster`), pastas de propriedade, leitura ao vivo de `IDENTITY.md`, `MEMORY.md` e `RETROSPECTIVES.md`, e botão **Enviar Diretiva / Abrir Conversa** diretamente no Antigravity.
   2. **Inbox do Diretor:** perguntas pendentes dos agentes e propostas de auto-melhoria (`IDENTITY.md`) com resposta/aprovação em 1 clique.
-  3. **Quadro Kanban (Sprints):** filtro por cargo/milestone, criação de tarefas, movimentação entre colunas e botão **Despachar Tarefa pro Agente**.
+  3. **Quadro Kanban (Sprints):** filtro por cargo, criação de tarefas, movimentação entre colunas (dependências só liberam em `done`), **Auditar Backlog**, **Revisão Jev Sprint** e despacho para o agente/fila do Cronos.
   4. **Vitrine de Showcases:** galeria de protótipos, entregas e relatórios, com botões de **Aprovar / Pedir Ajustes** e atalho para abrir arquivos ou o preview jogável no painel lateral.
+  5. **Fila & Mensagens:** monitoramento da fila de despacho do Cronos (`dispatch-queue.json`) e resolução das mensagens inter-agentes (`agent-messages.json`).

@@ -19,3 +19,15 @@ Manter a integridade arquitetural do **FepoRag**, coordenar contratos entre depa
 - [ ] `typecheck` limpo em todos os workspaces
 - [ ] Contratos de protocolo documentados e retrocompatíveis
 - [ ] `MEMORY.md` e `RETROSPECTIVES.md` atualizados
+
+## Regra Aprovada pelo Diretor (2026-12-19 — INB-027)
+- Garantir na Milestone 1 que `packages/shared` defina desde cedo o formato de snapshot interpolável (20 Hz simulação → 60 FPS render).
+
+## Regra Aprovada pelo Diretor (2026-12-19 — INB-028)
+- Garantir na Milestone 1 que `packages/shared` defina desde cedo o formato de snapshot interpolável (20 Hz simulação → 60 FPS render).
+
+## Regra Aprovada pelo Diretor (2026-12-19 — INB-030)
+- Padronizar z.record no Zod v3 e manter disparo paralelo (target: 'new' + subagentes paralelos) como padrão da empresa.
+
+## Regra Aprovada pelo Diretor (2026-12-19 — INB-029)
+- Garantir na Milestone 1 que `packages/shared` defina desde cedo o formato de snapshot interpolável (20 Hz simulação → 60 FPS render).

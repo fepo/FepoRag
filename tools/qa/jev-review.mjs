@@ -60,7 +60,7 @@ export async function runJevReview(repoRoot = REPO_ROOT) {
 
   const codeReview = await reviewCodeChanges(client, {
     departmentId: 'repo-auditor',
-    ownedPaths: ['packages/', 'apps/', 'tools/', 'studio/', 'docs/', 'package.json', 'tsconfig.base.json', 'README.md', 'AGENTS.md'],
+    ownedPaths: ['packages/', 'apps/', 'tools/', 'studio/', 'docs/', '.agents/', 'TASK.md', 'package.json', 'tsconfig.base.json', 'README.md', 'AGENTS.md'],
     restrictedPaths: [],
     touchedPaths,
     summary: `Auditoria automática QA/Aegis de ${touchedPaths.length} arquivo(s) no repositório.`,

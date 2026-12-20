@@ -1,0 +1,21 @@
+{
+  "aiMode": "auto",
+  "deepseekModel": "qwen2.5-coder:7b",
+  "fallbackActive": false,
+  "fallbackReason": null,
+  "fallbackActivatedAt": null,
+  "fallbackUntil": null,
+  "activeSprintRoster": [
+    "tech-lead",
+    "game-designer",
+    "core-engineer",
+    "world-builder",
+    "ui-designer",
+    "playtester",
+    "pixel-artist",
+    "audio-designer",
+    "item-designer"
+  ],
+  "updatedAt": "2026-12-20T13:02:07.957Z",
+  "updatedBy": "system"
+}

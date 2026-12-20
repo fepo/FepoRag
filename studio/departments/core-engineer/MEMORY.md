@@ -9,3 +9,8 @@
 
 ### Aprendizado (2026-12-19)
 - M1-02 concluída: `packages/game-core` implementado 100% puro (ES2022, zero DOM/Three.js). `computeMapBounds` infere automaticamente mapas centrados em `[-w/2, w/2]` e mapas `[0, w]`. Transição de portal limpa `moveVector`/`moveTarget` e suprime portais sobrepostos ao spawn destino até sair do raio, evitando ping-pong infinito. Selos suportam todos os 6 gatilhos (`passive`, `onCast`, `onHit`, `onBlock`, `onSummon`, `grantSpell`). Save local via `exportState()`/`importState()` v1.
+
+### Aprendizado (2026-12-20 — Alinhamento M2-02 / MSG-050)
+- `isHostileSpell` e `isFriendlySupportSpell` em `packages/game-core/src/simulation/formulas.ts` desacoplam cura direta/Santuário (`healRatio > 0`, mesmo com `basePower > 0`) de ataques ofensivos e de dreno vital (`element: 'shadow'` com `healRatio > 0`).
+- `cursed` (Ocultista) aplica DoT Sombra a cada `1000ms` com mitigação elemental/defesa e `-20%` na `magicDefense` (também considerado em ataques de familiares).
+- `sanctuary` (Taumaturgo) cura em área sem causar dano acidental a monstros, atualiza escudos/status em zonas persistentes e purifica `cursed` ao ser aplicado ou pulsar.

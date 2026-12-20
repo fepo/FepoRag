@@ -13,3 +13,30 @@
 
 ### Aprendizado (2026-12-19)
 - M1-P2 (Prados de Dente-de-Leão): afastada zona_sapos_lagoa para (13.5, 1.5) r=6.5 maxCount=3 (18.05u do pouso) e aproximada zona_lumes_norte para (-6, -11.5) r=7 (2.6u do pouso, apenas Lumes passivos na entrada). Suavizado sapo_de_cristal para attackPower 12, attackIntervalMs 2600, aggroRadius 4.2. validate:content e balance-report aprovados com 0 erros e 0 avisos.
+
+### Aprendizado (2026-12-20)
+- [AutoTriagem M2-02 / game-designer] ollama interrompido em M2-02: Trecho 'enabledInSlice1: false' não encontrado em packages/content/classes.json. Verifique se o trecho está correto ou se há um erro de digitação.
+
+### Aprendizado (2026-12-20)
+- [AutoTriagem M2-02 / game-designer] ollama interrompido em M2-02: Trecho 'enabledInSlice1: true' não encontrado em packages/content/classes.json. Verifique se o conteúdo foi alterado ou se há um erro de digitação.
+
+### Aprendizado (2026-12-20)
+- [AutoTriagem M2-05 / world-builder] ollama interrompido em M2-05: Erro de sintaxe em packages/content/classes.json
+
+### Aprendizado (2026-12-20)
+- [AutoTriagem FIX-GD-E7A139 / game-designer] ollama interrompido em FIX-GD-E7A139: Trecho 'enabledInSlice1: false' não encontrado em packages/content/classes.json. Verifique se o trecho está correto ou se há um erro de digitação.
+
+### Aprendizado (2026-12-20)
+- [AutoTriagem M2-05 / world-builder] ollama interrompido em M2-05: Arquivo 'npcs.json' não encontrado em 'packages/content/'.
+
+### Aprendizado (2026-12-20)
+- [AutoTriagem M2-07 / playtester] ollama interrompido em M2-07: Erro de sintaxe em packages/content/classes.json
+
+### Aprendizado (2026-12-20)
+- M2-02: Corrigi a propriedade JSON 'enabledInSlice1' para que seja um valor booleano verdadeiro em todas as classes.
+
+### Aprendizado (2026-12-20)
+- [AutoTriagem M2-02 / game-designer] Entrega sem arquivos registrados em M2-02: O executor não informou arquivos para revisão independente.
+
+### Aprendizado (2026-12-20)
+- [AutoTriagem FIX-WB-8E21D7 / DSP-095 / world-builder] ollama interrompido em FIX-WB-8E21D7: Arquivo 'npcs.json' não encontrado em 'packages/content/'

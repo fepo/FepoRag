@@ -7,9 +7,12 @@ import { StudioStore } from '../../../packages/studio-core/dist/src/index.js';
 import { JevClient } from '../../../packages/studio-jev/dist/src/index.js';
 import { DirectorBotEngine } from '../dist/bot-engine.js';
 import {
+  countEmptyDeliveryRetries,
+  prioritizeDispatchCandidates,
   runCronosDispatchCycle,
   type AntigravityConversationPayload,
 } from '../dist/cronos-dispatcher.js';
+import { parseAutonomyPlan } from '../dist/autonomy.js';
 import type { TelegramInlineButton, TelegramTransport } from '../dist/telegram.js';
 
 interface SentMessage {
@@ -382,4 +385,66 @@ test('FepoBot CTO seeds silently on boot and proactively sends executive report 
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }
+});
+
+test('prioritizeDispatchCandidates keeps recovering first and urgent peer messages ahead of admin chatter', () => {
+  const ordered = prioritizeDispatchCandidates([
+    { departmentId: 'ui-designer', task: null, queueItem: null },
+    { departmentId: 'core-engineer', task: null, queueItem: null, urgentPeer: true },
+    { departmentId: 'art-tech', task: { id: 'M2-10' } as never, queueItem: null },
+    { departmentId: 'tech-lead', task: null, queueItem: null, recovering: true },
+  ]);
+  assert.deepEqual(
+    ordered.map((c) => c.departmentId),
+    ['tech-lead', 'core-engineer', 'art-tech', 'ui-designer'],
+  );
+});
+
+test('countEmptyDeliveryRetries tracks only empty-delivery messages for the given task', () => {
+  const count = countEmptyDeliveryRetries(
+    [
+      { id: 'MSG-1', from: 'world-builder', to: 'world-builder', kind: 'tech_escalation', status: 'open', taskId: 'M2-05', title: 'Entrega sem arquivos registrados em M2-05', body: '', createdAt: '' },
+      { id: 'MSG-2', from: 'world-builder', to: 'world-builder', kind: 'tech_escalation', status: 'resolved', taskId: 'M2-05', title: 'Entrega sem arquivos registrados em M2-05', body: '', createdAt: '' },
+      { id: 'MSG-3', from: 'ui-designer', to: 'ui-designer', kind: 'tech_escalation', status: 'open', taskId: 'M2-06', title: 'Entrega sem arquivos registrados em M2-06', body: '', createdAt: '' },
+    ],
+    'M2-05',
+  );
+  assert.equal(count, 2);
+});
+
+test('parseAutonomyPlan accepts item-designer tasks for items.json', () => {
+  const plan = parseAutonomyPlan(
+    JSON.stringify({
+      tasks: [
+        {
+          departmentId: 'item-designer',
+          title: 'Adicionar pocao lunar ao catalogo',
+          description: 'Inserir item consumivel em items.json para o Anel 2.',
+          targetFiles: ['packages/content/items.json'],
+          acceptanceCriteria: ['Schema JSON valido'],
+          after: [],
+        },
+      ],
+      question: null,
+    }),
+    [
+      {
+        id: 'item-designer',
+        agentName: 'Kira',
+        title: 'Artesa',
+        emoji: '🏺',
+        color: '#eab308',
+        status: 'idle',
+        defaultModelTier: 'flash_lite',
+        delegatesTo: [],
+        mission: 'Itens',
+        ownedPaths: ['packages/content/items.json', 'apps/client/src/sprites/items/'],
+        restrictedPaths: ['packages/game-core/'],
+      },
+    ],
+    [],
+    new Set(),
+  );
+  assert.equal(plan.tasks.length, 1);
+  assert.equal(plan.tasks[0]?.departmentId, 'item-designer');
 });

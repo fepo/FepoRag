@@ -1,0 +1,10 @@
+{
+  "createdAt": "2026-12-19T16:20:56.963Z",
+  "seed": 20261219,
+  "scores": {
+    "bugs": 100,
+    "hitbox": 100,
+    "map_expansion": 90,
+    "ro_gameplay": 100
+  }
+}

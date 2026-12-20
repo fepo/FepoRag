@@ -50,3 +50,61 @@ node apps/studio-mcp/dist/server.mjs --repo=C:/Users/felip_yfvz46c/Desktop/FepoR
 ```
 
 > Nunca passe `--director-mode` para agentes executores; essa flag expõe `director_resolve_inbox` e `director_review_showcase` apenas para o canal autenticado do Diretor.
+
+## 5. Revisão e autonomia
+
+O Cronos revisa entregas em `review` que foram enviadas com `studio_submit_task` ou pelo executor local. Dependências são liberadas após `done`. Cards antigos em `done` continuam válidos.
+
+- Na criação de uma tarefa, use `reviewPolicy: "technical"` e `verificationChecks` somente quando os critérios de aceitação puderem ser comprovados por esses comandos. Os valores disponíveis são `typecheck`, `test`, `validate:content` e `qa`.
+- Para tarefas existentes sem entrega, o Diretor pode usar `director_configure_task_review` no MCP em modo Diretor. Sem política explícita, o aceite exige o Diretor.
+- O Cronos executa as verificações novamente e compara o conteúdo dos arquivos. Uma falha retorna a tarefa ao backlog com o motivo. Após duas novas tentativas, a Inbox recebe a pendência.
+- Use `director_approve_task` para concluir uma tarefa que exige aceite humano. Decisões criativas, alterações dos pilares, identidade e fechamento de Milestone continuam com o Diretor. Orion coordena conflitos de contrato entre áreas.
+- Cada entrega local registra duração e estimativa de custo do roteamento JEV quando disponível. O custo dos executores externos depende da telemetria do provedor.
+
+## 6. Ciclo contínuo e worktrees
+
+Após compilar `studio-core`, `studio-jev` e o bot conforme a seção 2, execute na raiz
+
+```powershell
+npm --prefix apps/director-bot run cronos:watch
+```
+
+O intervalo padrão é 180 segundos. `CRONOS_INTERVAL_SECONDS` altera o intervalo, com mínimo de 30. O processo não sobrepõe ciclos e encerra após duas falhas consecutivas. Use `cronos:dry` para simular um ciclo sem despachar. O último ciclo concluído aparece no relatório `/cto`.
+
+Para executar de forma isolada, defina `CRONOS_WORKTREES=1` no ambiente do processo. Nesse modo, tarefas locais usam worktrees de `HEAD` e Codex pode executar tarefas de departamentos distintos em paralelo, respeitando `CRONOS_MAX_CONCURRENT`. Qwen continua serializado. A preparação prioriza o cache do npm e consulta o registro quando necessário, sem alterar o lockfile. A integração compara os arquivos com a base antes de escrever e preserva a worktree em caso de conflito. Alterações locais fora da base não aparecem no checkout isolado. A revisão roda novamente no projeto principal.
+
+O modo fica desligado por padrão. O despacho pelo Antigravity continua disponível no modo normal. O processo contínuo precisa ser iniciado pelo operador ou por um agendador já configurado.
+
+## 7. Decisões por departamento
+
+| Departamento | Decide dentro da tarefa | Encaminha |
+| --- | --- | --- |
+| Orion | Contratos internos e sequência técnica | Mudanças nos pilares e fechamento de Milestone ao Diretor |
+| Kael | Implementação e testes da simulação | Alterações de contrato a Orion |
+| Lyra e Vega | Implementação visual e interação conforme a direção aprovada | Nova direção estética ao Diretor |
+| Soren | Dados e ajustes dentro do balanceamento aprovado | Lore e mudanças de progressão ao Diretor |
+| Nora | Verificações técnicas e pedidos de correção | Critérios sem prova a Orion ou ao Diretor |
+| Cronos, Aegis e Iris | Despacho e relatórios dentro do escopo do cargo | Conflitos aos responsáveis pelos arquivos |
+
+## 8. Planejamento autônomo contínuo
+
+No modo contínuo, o Cronos consulta o Codex como Tech Lead quando há menos de três tarefas abertas. Orion propõe tarefas incrementais da milestone ativa, com arquivos exatos, critérios e dependências. O Cronos valida a propriedade dos arquivos e evita duplicação e alterações locais preexistentes. O planejamento é repetido no máximo a cada 30 minutos.
+
+As tarefas são executadas em worktrees. A revisão exige os testes configurados e uma consulta independente ao Tech Lead. Falhas isoladas podem ser repetidas até três tentativas. Alterações locais conflitantes e decisões estratégicas seguem para a Inbox. Pilares, identidades e fechamento de milestone continuam sob aprovação do Diretor.
+
+O estado do último planejamento fica em `studio/board/autonomy-state.json` e aparece em `/cto`. Para desativar novos planejamentos, use `CRONOS_AUTONOMY=off`. O Codex precisa de sessão válida para planejar e revisar.
+
+### 8.1 Modo econômico local (`CRONOS_AUTONOMY=local`)
+
+Para operar sem tokens de API, rode um único Cronos com execução e consultoria no Ollama:
+
+```powershell
+$env:CRONOS_LOCAL_MODE='prefer'
+$env:CRONOS_AUTONOMY='local'
+$env:CRONOS_WORKTREES='0'
+node apps/director-bot/dist/cronos-dispatcher.js --watch --local --codex-off
+```
+
+`CRONOS_AUTONOMY=local` troca o Codex por uma chamada única ao Ollama, sem ferramentas, para planejar e revisar tarefas autônomas. O modelo padrão é `qwen3:8b` e pode ser trocado por `OLLAMA_CONSULTANT_MODEL`; `OLLAMA_CONSULTANT_NUM_CTX` (padrão 16384), `OLLAMA_CONSULTANT_MAX_CHARS` e `OLLAMA_CONSULTANT_TIMEOUT_MS` ajustam o orçamento. O prompt é truncado se não couber no limite. Esse modo é experimental e exige um único watcher por repositório: o Qwen é serializado pela GPU local.
+
+Para só executar os cartões já aprovados, sem planejamento nem revisão de IA, use `CRONOS_AUTONOMY=off`. Nesse caso, mantenha cartões sem o campo `autonomy` e com `reviewPolicy: "technical"` e verificações explícitas; o aceite sai das checagens determinísticas.

@@ -4,12 +4,17 @@ export type StudioDepartmentId =
   | 'tech-lead'
   | 'core-engineer'
   | 'art-tech'
+  | 'pixel-artist'
   | 'ui-designer'
+  | 'audio-designer'
   | 'game-designer'
+  | 'item-designer'
+  | 'world-builder'
   | 'qa-engineer'
   | 'ops-watcher'
   | 'repo-auditor'
-  | 'ux-reviewer';
+  | 'ux-reviewer'
+  | 'playtester';
 
 export type ModelTier = 'flash_lite' | 'flash' | 'pro';
 export type DecisionSource = 'jev' | 'deterministic' | 'fallback';
@@ -47,6 +52,8 @@ export interface PruneContextInput {
   minScore?: number;
   maxBlocks?: number;
   maxChars?: number;
+  targetFiles?: string[];
+  departmentId?: StudioDepartmentId;
 }
 
 export interface ScoredContextBlock extends ContextBlock {
@@ -104,8 +111,15 @@ export type DirectorIntent =
   | 'answer_inbox'
   | 'approve_showcase'
   | 'request_showcase_changes'
+  | 'approve_task'
   | 'create_task'
   | 'dispatch_backlog'
+  | 'run_cronos'
+  | 'plan_sprint'
+  | 'unblock_department'
+  | 'switch_deepseek_mode'
+  | 'switch_auto_mode'
+  | 'show_menu'
   | 'status_report'
   | 'pause_studio'
   | 'resume_studio'
@@ -234,6 +248,22 @@ function fallbackRouteTaskModel(task: RouteTaskInput): ModelRoutingDecision {
       confidence: 0.9,
       source: 'deterministic',
       reason: `Auditoria/fluxo de ${task.departmentId} usa tier mínimo.`,
+    };
+  }
+
+  if (
+    task.departmentId === 'playtester' ||
+    task.departmentId === 'pixel-artist' ||
+    task.departmentId === 'audio-designer' ||
+    task.departmentId === 'item-designer' ||
+    task.departmentId === 'world-builder'
+  ) {
+    return {
+      model: 'flash_lite',
+      complexityScore: 0.25,
+      confidence: 0.9,
+      source: 'deterministic',
+      reason: `Tarefas delimitadas de ${task.departmentId} rodam em modelo local (flash_lite) com gate técnico.`,
     };
   }
 
@@ -389,23 +419,49 @@ function tokenize(text: string): Set<string> {
 }
 
 function fallbackPruneContext(input: PruneContextInput): PruneContextResult {
-  const minScore = input.minScore ?? 1.5;
   const maxBlocks = input.maxBlocks ?? 8;
   const maxChars = input.maxChars ?? 12000;
-  const queryTokens = tokenize(`${input.taskTitle} ${input.taskDescription ?? ''}`);
+  const queryTokens = tokenize(`${input.taskTitle} ${input.taskDescription ?? ''} ${(input.targetFiles ?? []).join(' ')}`);
+  const minScore = Math.min(input.minScore ?? 1.5, queryTokens.size < 6 ? 0.9 : 1.5);
 
-  const scored: ScoredContextBlock[] = input.blocks.map((block) => {
+  // BM25-lite: IDF weights computed across the candidate blocks ($0, no API).
+  const blockTokenSets = input.blocks.map((b) => tokenize(`${b.title} ${b.sourcePath} ${b.content.slice(0, 800)}`));
+  const n = input.blocks.length;
+  const idf = new Map<string, number>();
+  for (const tok of queryTokens) {
+    let df = 0;
+    for (const set of blockTokenSets) if (set.has(tok)) df += 1;
+    idf.set(tok, Math.log(1 + n / (1 + df)));
+  }
+  const idfTotal = [...idf.values()].reduce((a, b) => a + b, 0) || 1;
+  const targets = (input.targetFiles ?? []).map((f) => f.replace(/\\/g, '/').toLowerCase());
+  const baseNames = targets.map((f) => f.split('/').pop() ?? f);
+  const deptDocs: Partial<Record<StudioDepartmentId, RegExp>> = {
+    'core-engineer': /03-classes|06-arquitetura/i,
+    'art-tech': /04-direcao|06-arquitetura/i,
+    'pixel-artist': /04-direcao/i,
+    'ui-designer': /04-direcao|05-sistemas/i,
+    'audio-designer': /04-direcao/i,
+    'game-designer': /02-lore|03-classes|05-sistemas/i,
+    'item-designer': /02-lore|04-direcao|05-sistemas/i,
+    'world-builder': /02-lore|05-sistemas|06-arquitetura/i,
+    'tech-lead': /06-arquitetura|07-estudio|08-operacao/i,
+    playtester: /03-classes|05-sistemas/i,
+  };
+
+  const scored: ScoredContextBlock[] = input.blocks.map((block, idx) => {
     if (block.pinned) {
       return { ...block, relevanceScore: 3 };
     }
-    const blockTokens = tokenize(`${block.title} ${block.sourcePath} ${block.content.slice(0, 800)}`);
-    let overlap = 0;
-    for (const tok of queryTokens) {
-      if (blockTokens.has(tok)) overlap += 1;
-    }
-    const ratio = queryTokens.size > 0 ? overlap / Math.min(queryTokens.size, 10) : 0;
-    const relevanceScore = Math.min(3, Number((ratio * 3.2).toFixed(2)));
-    return { ...block, relevanceScore };
+    const set = blockTokenSets[idx]!;
+    let weighted = 0;
+    for (const [tok, w] of idf) if (set.has(tok)) weighted += w;
+    let relevance = (weighted / idfTotal) * 3.2;
+    const haystack = `${block.title} ${block.sourcePath} ${block.content}`.toLowerCase();
+    if (targets.some((t, i) => haystack.includes(t) || haystack.includes(baseNames[i]!))) relevance += 1.2;
+    const docRe = input.departmentId ? deptDocs[input.departmentId] : undefined;
+    if (docRe?.test(block.sourcePath)) relevance += 0.35;
+    return { ...block, relevanceScore: Math.min(3, Number(relevance.toFixed(2))) };
   });
 
   return applyContextBudget(scored, input.blocks, { minScore, maxBlocks, maxChars, source: 'fallback' });
@@ -754,7 +810,7 @@ export async function detectAgentStall(
 }
 
 function extractTargetId(text: string): string | null {
-  const match = text.match(/\b((?:INB|SHW|TSK|DSP)-\d+|M\d+-\d+)\b/i);
+  const match = text.match(/\b((?:INB|SHW|TSK|DSP)-\d+|M\d+-\d+|AUT-[A-Z0-9-]+|FIX-[A-Z0-9-]+)\b/i);
   return match ? match[1]!.toUpperCase() : null;
 }
 
@@ -763,9 +819,17 @@ function guessDepartmentFromText(text: string): StudioDepartmentId | 'none' {
   if (/\b(orion|tech-lead|arquitet|monorepo|shared|contrato)\b/.test(lower)) return 'tech-lead';
   if (/\b(kael|core-engineer|game-core|combate|simula|tick|movimento)\b/.test(lower))
     return 'core-engineer';
-  if (/\b(lyra|art-tech|arte|sprite|shader|three\.js|cen[aá]rio|p[aá]tio|lanterna|chuva|pixel)\b/.test(lower))
+  if (/\b(kira|item-designer|itens|equipamento|rel[ií]quia|po[cç][aã]o|consum[ií]vel|reagente|varinha|cajado|grim[oó]rio|amuleto|imagem de item|[ií]cone de item|design de iten)\b/.test(lower))
+    return 'item-designer';
+  if (/\b(milo|pixel-artist|sprite|spritesheet|atlas|paper-doll|icone|ícone|prop)\b/.test(lower))
+    return 'pixel-artist';
+  if (/\b(bardo|audio-designer|audio|áudio|som|trilha|musica|música|sfx|celesta|harpa)\b/.test(lower))
+    return 'audio-designer';
+  if (/\b(atlas|world-builder|mapa|portal|spawn|npc|quest|di[aá]logo|anel 2|bosque)\b/.test(lower))
+    return 'world-builder';
+  if (/\b(lyra|art-tech|arte|shader|three\.js|cen[aá]rio|p[aá]tio|lanterna|chuva|pixel)\b/.test(lower))
     return 'art-tech';
-  if (/\b(vega|ui-designer|hud|ui|menu|hotbar|[aá]udio|som|m[uú]sica|indexeddb)\b/.test(lower))
+  if (/\b(vega|ui-designer|hud|ui|menu|hotbar|indexeddb)\b/.test(lower))
     return 'ui-designer';
   if (/\b(soren|game-designer|lore|classe|feiti[cç]o|monstro|selo|alquimia|balance|dano|mana)\b/.test(lower))
     return 'game-designer';
@@ -774,6 +838,8 @@ function guessDepartmentFromText(text: string): StudioDepartmentId | 'none' {
   if (/\b(aegis|repo-auditor|auditor|lixo|token|jev)\b/.test(lower)) return 'repo-auditor';
   if (/\b(iris|ux-reviewer|revis[aã]o visual|ux|contraste|beleza)\b/.test(lower))
     return 'ux-reviewer';
+  if (/\b(ronan|playtester|playtest|hitbox|jogabilidade|ragnarok|expans[aã]o de mapa)\b/.test(lower))
+    return 'playtester';
   return 'none';
 }
 
@@ -788,12 +854,27 @@ function fallbackClassifyDirectorMessage(
   const isRedLight =
     /\b(merge|main|delet|apag|exclu|arquiv|pilar|prospecto|reset|force)\b/.test(lower);
 
+  const isQuestion = /\?\s*$/.test(text);
+  const isTaskId = Boolean(targetId && /^(?:TSK|M\d+|AUT|FIX)-/i.test(targetId));
+
   let intent: DirectorIntent = 'unknown';
-  if (/\b(pausa|pause|para tudo|segura|stop)\b/.test(lower)) {
+  if (/^\s*(menu|painel|comandos|op[cç][oõ]es)\s*$/i.test(text) || /\b(abre|abrir|mostra|mostrar|ver)\s+(o\s+)?(menu|painel|comandos)\b/.test(lower)) {
+    intent = 'show_menu';
+  } else if (!isQuestion && /\b(usa|usar|muda|mudar|troca|trocar|ativa|ativar|coloca|colocar|modo|vai pro|vai para|for[cç]a|for[cç]ar)\b.*\bdeepseek\b/.test(lower)) {
+    intent = 'switch_deepseek_mode';
+  } else if (!isQuestion && /\b(volta|voltar|muda|mudar|ativa|ativar|modo|restaura|restaurar)\b.*\b(auto|autom[aá]tico|gemini)\b/.test(lower)) {
+    intent = 'switch_auto_mode';
+  } else if (/\b(pausa|pause|para tudo|segura|stop)\b/.test(lower)) {
     intent = 'pause_studio';
   } else if (/\b(retoma|resume|continua|volta|despausa)\b/.test(lower)) {
     intent = 'resume_studio';
-  } else if (/\b(status|como t[aá]|resumo|relat[oó]rio|quem t[aá])\b/.test(lower)) {
+  } else if (/\b(destrava|destravar|desbloqueia|desbloquear|libera|liberar|reseta|resetar)\b/.test(lower) && (dept !== 'none' || /\b(todos|tudo|geral|ag[eê]ncia|departamentos?)\b/.test(lower))) {
+    intent = 'unblock_department';
+  } else if (/\b(planeja|planejar|cria plano|gerar tarefas|gera tarefas|novas tarefas)\b/.test(lower) && /\b(sprint|milestone|pr[oó]ximas|backlog|ag[eê]ncia|plano|tarefas)\b/.test(lower)) {
+    intent = 'plan_sprint';
+  } else if (/\b(roda|rodar|executa|executar|dispara|disparar|inicia|iniciar|aciona|acionar)\b.*\b(cronos|ciclo|ag[eê]ncia)\b/.test(lower)) {
+    intent = 'run_cronos';
+  } else if (/\b(status|como t[aá]|como anda|como est[aá]|quero saber|resumo|relat[oó]rio|quem t[aá]|novidades)\b/.test(lower)) {
     intent = 'status_report';
   } else if (/\b(despach|solta|roda|dispara|destrava).*(backlog|fila|tarefa|pronta)/i.test(lower)) {
     intent = 'dispatch_backlog';
@@ -801,6 +882,8 @@ function fallbackClassifyDirectorMessage(
     intent = /\b(ajuste|altera|muda|reduz|aumenta|corrige|rejeit)\b/.test(lower)
       ? 'request_showcase_changes'
       : 'approve_showcase';
+  } else if (isTaskId && /\b(aprova|aprovar|aceita|aceitar)\b/.test(lower)) {
+    intent = 'approve_task';
   } else if (targetId?.startsWith('INB-') || /\b(aprova|rejeita|recusa|aceita|responde)\b/.test(lower)) {
     if (/\b(rejeit|recus|nega|cancela)\b/.test(lower)) {
       intent = 'reject_inbox';
@@ -813,9 +896,14 @@ function fallbackClassifyDirectorMessage(
     } else if (input.pendingShowcases.length > 0) {
       intent = 'approve_showcase';
     }
-  } else if (/\b(cria|nova tarefa|adiciona tarefa|faz |quero |implementa)\b/.test(lower)) {
+  } else if (
+    !isQuestion &&
+    (/\b(cria|criar|nova tarefa|adiciona tarefa|implementa|implementar)\b/.test(lower) ||
+      /(?<!n[aã]o\s)\bquero que\b/.test(lower) ||
+      /\bfaz\s+(?:uma?\s+)?(?:tarefa|ajuste|corre[cç][aã]o|feature)\b/.test(lower))
+  ) {
     intent = 'create_task';
-  } else if (dept !== 'none') {
+  } else if (dept !== 'none' && !isQuestion) {
     intent = 'ask_department';
   }
 
@@ -889,13 +977,20 @@ export async function classifyDirectorMessage(
             answer_inbox: 'Providing a custom answer or option selection for an open Inbox question.',
             approve_showcase: 'Approving a pending Showcase deliverable.',
             request_showcase_changes: 'Asking for edits, balance tweaks, or fixes on a pending Showcase.',
+            approve_task: 'Approving a specific task ID (TSK-*, M*-*, AUT-*, FIX-*) that is in review.',
             create_task: 'Requesting a new feature, asset, bugfix, or Kanban task to be created.',
             dispatch_backlog: 'Telling the agency/Cronos to start or dispatch ready backlog tasks.',
+            run_cronos: 'Running an immediate Cronos dispatch/review cycle right now.',
+            plan_sprint: 'Asking Orion/Cronos to plan new incremental sprint tasks.',
+            unblock_department: 'Unblocking or resetting a stuck/working department or all departments back to idle.',
+            switch_deepseek_mode: 'Switching the entire agency to 100% free local DeepSeek mode.',
+            switch_auto_mode: 'Switching the agency back to auto mode (Gemini first, auto-fallback to free DeepSeek).',
+            show_menu: 'Opening the Telegram Director control menu/panel.',
             status_report: 'Asking what the agents are doing or requesting a studio status update.',
             pause_studio: 'Pausing autonomous agent dispatching.',
             resume_studio: 'Resuming autonomous agent dispatching.',
             ask_department: 'Sending a direct directive or message to a specific department.',
-            unknown: 'Greeting, off-topic remark, or unclear request.',
+            unknown: 'Greeting, question about models/agents, off-topic remark, or unclear request.',
           },
         ),
         department: choice<StudioDepartmentId | 'none'>(
@@ -903,13 +998,18 @@ export async function classifyDirectorMessage(
           {
             'tech-lead': 'Orion — architecture, monorepo, shared Zod contracts, coordination.',
             'core-engineer': 'Kael — 20Hz simulation engine, combat, movement, transport.',
-            'art-tech': 'Lyra — Three.js HD-2D scenes, sprites, lighting, VFX, pixel art.',
-            'ui-designer': 'Vega — MMORPG HUD, menus, audio/SFX, IndexedDB save.',
-            'game-designer': 'Soren — lore, classes, spells, monsters, seals, alchemy, balancing.',
+            'art-tech': 'Lyra — Three.js HD-2D scenes, lighting, VFX, camera, shaders.',
+            'pixel-artist': 'Milo — pixel art sprites, character/monster sheets, atlas, props.',
+            'ui-designer': 'Vega — MMORPG HUD, menus, IndexedDB save.',
+            'audio-designer': 'Bardo — procedural Web Audio music themes and elemental SFX.',
+            'game-designer': 'Soren — lore, classes, spells, monsters, seals, balancing.',
+            'item-designer': 'Kira — item design, lore-linked equipment/consumables/reagents, alchemy recipes, and pixel-art item icons.',
+            'world-builder': 'Atlas — maps, portals, spawns, NPCs, quests, dialogues.',
             'qa-engineer': 'Nora — automated tests, schema validation, hygiene checks.',
             'ops-watcher': 'Cronos — backlog flow, scheduling, stalled tasks.',
             'repo-auditor': 'Aegis — repo audit, zero-waste cleanup, token/JEV optimization.',
             'ux-reviewer': 'Iris — UI/UX review, contrast, HD-2D visual polish.',
+            playtester: 'Ronan — active playtesting, bug hunting, hitboxes, map expansion, and Ragnarok-style gameplay feedback (runs on local Qwen3).',
             none: 'No specific department implied.',
           },
         ),
@@ -1135,9 +1235,24 @@ export async function reviewCodeChanges(
   const findings: string[] = [...trafficLight.violations];
   const diff = input.diffExcerpt ?? '';
   const hasUnusedMarkers = /\b(TODO_REMOVE|FIXME_DEAD|console\.log\(|debugger\b)/i.test(diff);
-  const touchesCoreWithDom =
-    input.touchedPaths.some((p) => p.includes('packages/game-core/') || p.includes('packages/shared/')) &&
-    /\b(window\.|document\.|localStorage|from ['"]three['"]|from ['"]react['"])/.test(diff);
+  const domLeakRe = /\b(window\.|document\.|localStorage|from ['"]three['"]|from ['"]react['"])/;
+  let touchesCoreWithDom = false;
+  if (diff.includes('diff --git ')) {
+    const sections = diff.split(/^diff --git /m).slice(1);
+    touchesCoreWithDom = sections.some((section) => {
+      const firstLine = section.split(/\r?\n/, 1)[0] ?? '';
+      if (!firstLine.includes('packages/game-core/') && !firstLine.includes('packages/shared/')) return false;
+      const addedLines = section
+        .split(/\r?\n/)
+        .filter((line) => line.startsWith('+') && !line.startsWith('+++'))
+        .join('\n');
+      return domLeakRe.test(addedLines);
+    });
+  } else {
+    touchesCoreWithDom =
+      input.touchedPaths.some((p) => p.includes('packages/game-core/') || p.includes('packages/shared/')) &&
+      domLeakRe.test(diff);
+  }
 
   if (touchesCoreWithDom) {
     findings.push('Possível vazamento de DOM/Three.js/React em pacote puro (shared/game-core).');
@@ -1261,6 +1376,332 @@ export async function reviewCodeChanges(
   }
 }
 
+export type InboxTriageCategory =
+  | 'director_decision'
+  | 'executor_infra'
+  | 'code_error'
+  | 'review_config'
+  | 'workflow_handoff'
+  | 'stall_recovery';
+
+export interface InboxTriageInput {
+  id?: string;
+  type: 'question' | 'approval' | 'self-improvement';
+  departmentId: StudioDepartmentId;
+  title: string;
+  summary: string;
+  options?: string[];
+  proposedIdentityRule?: string | null;
+}
+
+export interface InboxTriageDecision {
+  route: 'director' | 'agent_remediation';
+  ownerDepartmentId: StudioDepartmentId;
+  category: InboxTriageCategory;
+  shouldCreateTask: boolean;
+  source: DecisionSource;
+  reason: string;
+}
+
+const TRANSIENT_EXECUTOR_RE =
+  /Qwen local ocupado|Outro agente local está em execução|Integração ocupada|Tempo limite do agente local|Limite de etapas do agente local|O processo local encerrou antes de finalizar|Ollama indisponível|Ollama HTTP \d+|Codex CLI indisponível/i;
+
+const INFRA_ERROR_RE =
+  /Falha ao preparar dependências|npm error|ENOTCACHED|EUSAGE|Worktree preservada|Codex bloqueado/i;
+
+const CODE_ERROR_RE =
+  /typecheck|erros de tipo|\bTS\d{4}\b|Conflito na integração|não está disponível para acesso|Não foi possível listar os arquivos|Nenhuma atividade de revisão encontrada|Arquivo fora da área|Caminho inválido|Verificações com falha|O conteúdo mudou após a entrega|Limite de tentativas automáticas/i;
+
+const WORKFLOW_CONFIG_RE =
+  /Faltam política técnica|não informou arquivos|Handoff inválido|Handoff com JSON inválido|skill.+ausente/i;
+
+const DIRECTOR_SIGNAL_RE =
+  /\b(lore|nome|nomes|casa|casas|classe|classes|estétic|estetic|direção de arte|paleta|estilo visual|escopo|pilar|pilares|milestone|prioridade|criativ|game feel|equilíbrio|preferência|aprova|decisão do diretor|estratég)\b/i;
+
+/**
+ * Infers the studio department best suited to proactively fix a technical/operational issue.
+ */
+export function inferTechnicalOwner(
+  text: string,
+  fallbackDepartment: StudioDepartmentId = 'tech-lead',
+): StudioDepartmentId {
+  const normalized = text.replace(/\\/g, '/').toLowerCase();
+
+  if (
+    /apps\/client\/src\/sprites\/items\/|apps\/client\/assets\/items\/|packages\/content\/items\.json/.test(
+      normalized,
+    )
+  ) {
+    return 'item-designer';
+  }
+  if (
+    /(?:apps\/client\/)?src\/sprites\/|apps\/client\/assets\/|tools\/art\//.test(
+      normalized,
+    )
+  ) {
+    return 'pixel-artist';
+  }
+  if (/(?:apps\/client\/)?src\/renderer\//.test(normalized)) {
+    return 'art-tech';
+  }
+  if (/(?:apps\/client\/)?src\/audio\/|audio-manager/.test(normalized)) {
+    return 'audio-designer';
+  }
+  if (
+    /(?:apps\/client\/)?src\/ui\/|hudoverlay|hud\.css|(?:apps\/client\/)?src\/storage\//.test(
+      normalized,
+    )
+  ) {
+    return 'ui-designer';
+  }
+  if (/packages\/content\/(?:maps|npcs|quests|dialogues)\.json/.test(normalized)) {
+    return 'world-builder';
+  }
+  if (/packages\/content\//.test(normalized)) {
+    return 'game-designer';
+  }
+  if (/packages\/game-core\//.test(normalized)) {
+    return 'core-engineer';
+  }
+  if (/tools\/playtest\/|docs\/playtests\//.test(normalized)) {
+    return 'playtester';
+  }
+  if (/(^|[^a-z0-9_])tests\/|tools\/qa\//.test(normalized)) {
+    return 'qa-engineer';
+  }
+  if (/docs\/reviews\//.test(normalized)) {
+    return /\b(ux|ui|visual|beleza|contraste|hud|ragnarok)\b/.test(normalized)
+      ? 'ux-reviewer'
+      : 'repo-auditor';
+  }
+  if (
+    /packages\/shared\/|package\.json|package-lock\.json|tsconfig|studio\/board\/|worktree|\bnpm\s|enotcached|eusage|\bskills?\b|\bhandoff\b|política técnica/.test(
+      normalized,
+    )
+  ) {
+    return 'tech-lead';
+  }
+
+  return fallbackDepartment;
+}
+
+/**
+ * Decides whether an Inbox item genuinely requires interrupting the human Game Director
+ * or should be routed proactively to the responsible studio agent for remediation.
+ */
+export async function triageDirectorInboxItem(
+  client: JevClient,
+  input: InboxTriageInput,
+): Promise<InboxTriageDecision> {
+  if (input.type === 'approval' || input.type === 'self-improvement') {
+    return {
+      route: 'director',
+      ownerDepartmentId: input.departmentId,
+      category: 'director_decision',
+      shouldCreateTask: false,
+      source: 'deterministic',
+      reason: `Item do tipo ${input.type} exige aprovação explícita do Diretor.`,
+    };
+  }
+
+  const title = input.title.trim();
+  const summary = input.summary.trim();
+  const blob = `${title}\n${summary}`;
+
+  if (/^\[Autonomia\]\s*Decisão do Diretor/i.test(title)) {
+    return {
+      route: 'director',
+      ownerDepartmentId: input.departmentId,
+      category: 'director_decision',
+      shouldCreateTask: false,
+      source: 'deterministic',
+      reason: 'Pergunta estratégica explícita escalada para o Diretor.',
+    };
+  }
+
+  const prefixMatch = title.match(/^\[(Executor|Cronos|Skills|Handoff|Autonomia)\]/i);
+  if (prefixMatch) {
+    const tag = prefixMatch[1]!.toLowerCase();
+    const isTransient = TRANSIENT_EXECUTOR_RE.test(blob);
+    const isStall = tag === 'cronos';
+    const isWorkflow = tag === 'skills' || tag === 'handoff';
+    const ownerDepartmentId = inferTechnicalOwner(
+      blob,
+      isStall ? 'ops-watcher' : 'tech-lead',
+    );
+    return {
+      route: 'agent_remediation',
+      ownerDepartmentId,
+      category: isStall
+        ? 'stall_recovery'
+        : isWorkflow
+          ? 'workflow_handoff'
+          : isTransient || INFRA_ERROR_RE.test(blob)
+            ? 'executor_infra'
+            : 'code_error',
+      shouldCreateTask: !isTransient,
+      source: 'deterministic',
+      reason: `Prefixo operacional [${prefixMatch[1]}] roteado proativamente para ${ownerDepartmentId}.`,
+    };
+  }
+
+  if (/^\[Revisão\]/i.test(title)) {
+    if (
+      /Faltam política técnica|não informou arquivos|Verificações com falha|O conteúdo mudou após a entrega|Limite de tentativas automáticas/i.test(
+        summary,
+      )
+    ) {
+      const ownerDepartmentId = inferTechnicalOwner(summary, 'tech-lead');
+      return {
+        route: 'agent_remediation',
+        ownerDepartmentId,
+        category: /Faltam política técnica|não informou arquivos/i.test(summary)
+          ? 'review_config'
+          : 'code_error',
+        shouldCreateTask: true,
+        source: 'deterministic',
+        reason: `Pendência técnica de revisão roteada proativamente para ${ownerDepartmentId}.`,
+      };
+    }
+    return {
+      route: 'director',
+      ownerDepartmentId: input.departmentId,
+      category: 'director_decision',
+      shouldCreateTask: false,
+      source: 'deterministic',
+      reason: 'Revisão requer decisão criativa ou estratégica do Diretor.',
+    };
+  }
+
+  if (TRANSIENT_EXECUTOR_RE.test(blob)) {
+    return {
+      route: 'agent_remediation',
+      ownerDepartmentId: 'tech-lead',
+      category: 'executor_infra',
+      shouldCreateTask: false,
+      source: 'deterministic',
+      reason: 'Falha transitória de executor/ambiente tratada sem acionar o Diretor.',
+    };
+  }
+
+  if (INFRA_ERROR_RE.test(blob) || CODE_ERROR_RE.test(blob) || WORKFLOW_CONFIG_RE.test(blob)) {
+    const ownerDepartmentId = inferTechnicalOwner(blob, 'tech-lead');
+    const category: InboxTriageCategory = WORKFLOW_CONFIG_RE.test(blob)
+      ? /Faltam política técnica|não informou arquivos/i.test(blob)
+        ? 'review_config'
+        : 'workflow_handoff'
+      : INFRA_ERROR_RE.test(blob)
+        ? 'executor_infra'
+        : 'code_error';
+    return {
+      route: 'agent_remediation',
+      ownerDepartmentId,
+      category,
+      shouldCreateTask: true,
+      source: 'deterministic',
+      reason: `Erro técnico/operacional detectado e encaminhado para ${ownerDepartmentId}.`,
+    };
+  }
+
+  if (DIRECTOR_SIGNAL_RE.test(blob)) {
+    return {
+      route: 'director',
+      ownerDepartmentId: input.departmentId,
+      category: 'director_decision',
+      shouldCreateTask: false,
+      source: 'deterministic',
+      reason: 'Pergunta criativa/estratégica relevante para o Diretor.',
+    };
+  }
+
+  if (!client.isConfigured()) {
+    client.recordFallback('TYPESAFE_API_KEY ausente (triageDirectorInboxItem)');
+    return {
+      route: 'director',
+      ownerDepartmentId: input.departmentId,
+      category: 'director_decision',
+      shouldCreateTask: false,
+      source: 'fallback',
+      reason: 'Sem erro operacional detectado; mantido para o Diretor por segurança.',
+    };
+  }
+
+  const state = [
+    `Item ID: ${input.id ?? 'new'}`,
+    `Type: ${input.type}`,
+    `Source Department: ${input.departmentId}`,
+    `Title: ${title}`,
+    `Summary: ${summary.slice(0, 1800)}`,
+  ].join('\n');
+
+  try {
+    const res = await client.systemOne({
+      state,
+      questions: {
+        needs_director: noul(
+          'Does this genuinely require the human Game Director to decide right now?',
+          {
+            true: 'Creative, aesthetic, lore, scope, pillar, milestone, or product decision that only the human Game Director can decide.',
+            false:
+              'Bug, build/typecheck error, test failure, missing dir/doc, merge conflict, or infra/executor issue an engineering agent can fix proactively.',
+          },
+        ),
+        owner: choice<StudioDepartmentId>(
+          'If an engineering/studio agent should handle this proactively, which department owns the fix?',
+          {
+            'tech-lead': 'Orion — architecture, npm/deps, worktrees, shared contracts, studio/board, review policy.',
+            'core-engineer': 'Kael — packages/game-core simulation, combat, movement.',
+            'art-tech': 'Lyra — renderer, lighting, shaders, HD-2D atmosphere.',
+            'pixel-artist': 'Milo — sprites, pixel-art atlas, assets, tools/art.',
+            'ui-designer': 'Vega — HUD, HudOverlay.tsx, hud.css, IndexedDB storage.',
+            'audio-designer': 'Bardo — procedural Web Audio music and SFX.',
+            'game-designer': 'Soren — classes, spells, monsters, seals, balance.',
+            'item-designer': 'Kira — packages/content/items.json, alchemy recipes, and pixel-art item icons.',
+            'world-builder': 'Atlas — maps.json, portals, NPCs, quests, dialogues.',
+            'qa-engineer': 'Nora — tests, tools/qa, validation pipeline.',
+            'ops-watcher': 'Cronos — backlog flow, stalled tasks, scheduling.',
+            'repo-auditor': 'Aegis — repo hygiene, docs/reviews audit.',
+            'ux-reviewer': 'Iris — UI/UX review, visual polish, contrast.',
+            playtester: 'Ronan — playtest tools and docs/playtests reports.',
+          },
+        ),
+      },
+    });
+
+    const pDir = res.answers.needs_director.noul;
+    const ownerDepartmentId = res.answers.owner.choice;
+    if (pDir < 0.55) {
+      return {
+        route: 'agent_remediation',
+        ownerDepartmentId,
+        category: 'code_error',
+        shouldCreateTask: true,
+        source: 'jev',
+        reason: `Jev triou para correção proativa por ${ownerDepartmentId} (needs_director=${pDir.toFixed(2)}).`,
+      };
+    }
+
+    return {
+      route: 'director',
+      ownerDepartmentId: input.departmentId,
+      category: 'director_decision',
+      shouldCreateTask: false,
+      source: 'jev',
+      reason: `Jev confirmou relevância para o Diretor (needs_director=${pDir.toFixed(2)}).`,
+    };
+  } catch (err) {
+    client.recordFallback(err instanceof Error ? err.message : String(err));
+    return {
+      route: 'director',
+      ownerDepartmentId: input.departmentId,
+      category: 'director_decision',
+      shouldCreateTask: false,
+      source: 'fallback',
+      reason: 'Falha ao consultar Jev; mantido para o Diretor por precaução.',
+    };
+  }
+}
+
 export interface SprintDepartmentSnapshot {
   departmentId: StudioDepartmentId;
   agentName: string;
@@ -1329,7 +1770,8 @@ export async function evaluateSprintImprovements(
     const isWatcher =
       dept.departmentId === 'ops-watcher' ||
       dept.departmentId === 'repo-auditor' ||
-      dept.departmentId === 'ux-reviewer';
+      dept.departmentId === 'ux-reviewer' ||
+      dept.departmentId === 'playtester';
     if (totalOwned === 0 && !isWatcher) {
       idleDepartments.push(dept.departmentId);
     }

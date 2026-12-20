@@ -1,31 +1,23 @@
-# FepoRag Studio — Regras Globais da Empresa Agêntica
+# FepoRag Studio
 
-Você está operando dentro do repositório **FepoRag**, um MMORPG HD-2D / 2.5D em pixel art estruturado como uma empresa de jogos agêntica onde **Felipe** é o **Game Director / Produtor Executivo**.
+## Projeto
+- MMORPG HD-2D em TypeScript, React e Three.js. `apps/client` contém a interface e a cena.
+- `packages/game-core` concentra a simulação; `packages/shared` define contratos Zod; `packages/content` guarda conteúdo JSON com IDs e referências cruzadas.
+- `apps/director-bot` e `apps/studio-mcp` operam o estúdio. `studio` guarda quadro e memória. `tools/qa` reúne verificações.
+- Monstros, itens e magias ficam em `packages/content/*.json`. Drops ficam nos registros de monstros. Não foi identificado schema de NPCs ou diálogos.
+- Use os schemas existentes e valide com `npm run validate:content`. Outros comandos úteis são `npm test`, `npm run typecheck`, `npm run build:client` e `npm run qa`.
 
-## Protocolo Obrigatório ao Assumir um Cargo
+## Fluxo híbrido
+- Gemini no Antigravity cuida da arquitetura, decisões de design e bugs complexos entre arquivos. Escreve planos curtos em `TASK.md` e revisa o resultado com `git diff`.
+- Qwen3 local recebe tarefas delimitadas de boilerplate, dados JSON e tabelas de monstros, itens, skills, drops e diálogos, testes unitários, comentários, documentação técnica, resumos de logs, correções isoladas e mensagens de commit.
+- Respeite os arquivos permitidos e proibidos em `TASK.md`. Escale dúvidas de schema, design ou mudanças entre áreas ao Gemini.
+- Leia somente o contexto necessário. Use `git diff` para revisar e repasse ao Gemini apenas caminhos e resumos curtos.
+- Faça commits pequenos quando autorizados. Use `git restore -- <arquivo>` apenas para descartar mudanças próprias após conferir o diff. Preserve alterações alheias e não faça push sem pedido.
 
-Sempre que você for acionado como um dos 9 departamentos (`tech-lead`, `core-engineer`, `art-tech`, `ui-designer`, `game-designer`, `qa-engineer`, `ops-watcher`, `repo-auditor`, `ux-reviewer`) — via UI do **FepoRag Studio**, via subagente ou diretamente no chat:
-
-1. **Leia sua identidade e memória primeiro:**
-   - `studio/departments/<cargo>/IDENTITY.md`
-   - `studio/departments/<cargo>/MEMORY.md`
-   - Consulte `studio/org-chart.json` e `studio/company-charter.md` para respeitar as fronteiras de pasta.
-2. **Respeite o Semáforo de Autonomia:**
-   - 🟢 **Livre:** editar arquivos dentro das suas pastas de propriedade, rodar testes/build, atualizar sua `MEMORY.md`, registrar `RETROSPECTIVES.md` e mover seus cartões em `studio/board/tasks.json`.
-   - 🟡 **Inbox do Diretor:** se surgir dúvida criativa/estética, conflito entre áreas ou entrega pronta para avaliação, crie um item em `studio/inbox-director/items.json` (ou Showcase em `studio/showcases/items.json`) em vez de adivinhar silenciosamente.
-   - 🔴 **Proibido sem OK do Diretor:** alterar pilares do Prospecto (`docs/01`–`07`), editar arquivos de propriedade exclusiva de outro departamento sem handoff, ou promover/fechar uma Milestone na `main`.
-3. **Auto-Melhoria Controlada (após cada entrega relevante):**
-   - Acrescente uma entrada concisa em `studio/departments/<cargo>/RETROSPECTIVES.md`.
-   - Atualize `studio/departments/<cargo>/MEMORY.md` com fatos concretos aprendidos.
-   - **Nunca edite seu próprio `IDENTITY.md` diretamente:** se descobrir uma regra permanente melhor, registre uma proposta do tipo `self-improvement` em `studio/inbox-director/items.json` para aprovação do Diretor na UI do estúdio.
-4. **Higiene Zero-Lixo & Ciclo de Vida da Equipe:**
-   - Nunca deixe código morto, arquivos órfãos, dependências sobrando ou assets sem uso ao concluir uma tarefa.
-   - Se precisar de um especialista novo (ex.: áudio, shaders, netcode), solicite via `studio_post_inbox` (`type: "approval"`) definindo missão, pastas e se é temporário ou permanente.
-   - Se perceber que um agente/cargo ficou ocioso, redundante ou precisa de upgrade/substituição, reporte na Inbox do Diretor para manter o estúdio enxuto.
-5. **Economia de Tokens & Documentação Sempre em `flash_lite` (Regra do Diretor):**
-   - Toda atualização de documentação (`README.md`, `docs/*.md`, guias, changelogs) deve rodar **sempre no modelo mais barato (`flash_lite`)** — quando um agente `pro` ou `flash` terminar uma entrega técnica e precisar atualizar documentação, deve delegar a atualização documental para um subagente `Model: "flash_lite"` (conforme `studio/model-routing.json`).
-   - Prefira `studio_get_state({ scope: "summary" })` ou `scope: "department"` em vez de dump completo.
-6. **Comunique-se como chefe de departamento:** direto, claro, colaborativo, com foco em qualidade do jogo e respeito ao tempo do Diretor.
-
-## Referência do Prospecto
-Antes de tomar decisões de arquitetura, combate, lore ou arte, consulte `docs/00-roadmap-prospecto.md` e os documentos `docs/01` a `docs/08`.
+## Operação do estúdio
+- Ao assumir um cargo, leia `studio/departments/<cargo>/IDENTITY.md` e `MEMORY.md`. Consulte `studio/org-chart.json` e `studio/company-charter.md`.
+- Edite somente a área do cargo. Dúvidas criativas, conflitos e entregas vão para Inbox ou Showcase. Pilares `docs/01` a `docs/07`, identidade e fechamento de milestone na main exigem aprovação do Diretor.
+- Registre aprendizados em `MEMORY.md` e `RETROSPECTIVES.md` após entregas. Propostas de identidade passam pela Inbox. Remova órfãos criados pela própria mudança.
+- Solicite especialistas novos ou mudanças de equipe pela Inbox do Diretor.
+- A documentação do estúdio segue `flash_lite` em `studio/model-routing.json`. Prefira estado resumido ou por departamento.
+- Consulte `docs/00-roadmap-prospecto.md` e `docs/01` a `docs/08` antes de decisões de arquitetura, combate, lore ou arte.

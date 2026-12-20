@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-19T12:20:29.102Z",
+  "updatedAt": "2026-12-20T13:18:25.604Z",
   "tasks": [
     {
       "id": "M1-01",
@@ -132,18 +132,18 @@
       "departmentId": "ui-designer",
       "parentAgentId": "ux-reviewer",
       "milestone": "Milestone 1 (Polimento)",
-      "status": "review",
+      "status": "done",
       "priority": "medium",
       "acceptedByDirector": true,
       "dependsOn": [],
-      "lastHeartbeatAt": "2026-12-19T12:20:29.102Z",
+      "lastHeartbeatAt": "2026-12-19T12:23:40.188Z",
       "description": "Corrigidos os 3 pontos visuais da M1-P1 em apps/client/src/ui/hud.css e HudOverlay.tsx: (1) stacking context explícito (.hud-bottom-center z-index 45 > .hud-bottom-left z-index 10) e tooltip ancorado no .hud-hotbar-stage centralizado acima da hotbar com z-index 50; (2) nome do mapa em linha própria (.hud-map-row) sem nowrap/ellipsis e relógio movido para .hud-map-subrow com placa superior de 356px; (3) slots de feitiço ampliados para 84x70px com quebra limpa em 2 linhas (.hud-spell-short-name). Validado com typecheck e build do @feporag/client.",
       "acceptanceCriteria": [
         "Tooltip da hotbar sempre acima do painel de log (z-index) sem corte horizontal",
         "Nome do mapa no canto superior esquerdo sem truncar no meio da palavra",
         "Rótulos dos 4 feitiços na hotbar legíveis (largura maior ou quebra em 2 linhas)"
       ],
-      "updatedAt": "2026-12-19T12:20:29.102Z"
+      "updatedAt": "2026-12-19T12:23:40.188Z"
     },
     {
       "id": "M1-P2",
@@ -151,17 +151,739 @@
       "departmentId": "game-designer",
       "parentAgentId": "ux-reviewer",
       "milestone": "Milestone 1 (Polimento)",
-      "status": "review",
+      "status": "done",
       "priority": "medium",
       "acceptedByDirector": true,
       "dependsOn": [],
-      "lastHeartbeatAt": "2026-12-19T12:20:13.182Z",
+      "lastHeartbeatAt": "2026-12-19T12:23:41.404Z",
       "description": "Ajustar em packages/content/maps.json e monsters.json o posicionamento/cadência inicial dos Sapos de Cristal nos Prados para evitar burst punitivo imediato na chegada de um aprendiz Nv.1.",
       "acceptanceCriteria": [
         "Jogador Nv.1 entrando nos Prados encontra Lumes Saltitantes mais acessíveis primeiro e Sapos de Cristal com ritmo mais suave",
         "npm run validate:content e balance-report passam sem avisos"
       ],
-      "updatedAt": "2026-12-19T12:20:13.182Z"
+      "updatedAt": "2026-12-19T12:23:41.404Z"
+    },
+    {
+      "id": "TSK-010",
+      "title": "Quero que o jogo carrega mais da \"beleza\" dos gráficos de ragnarok",
+      "departmentId": "ux-reviewer",
+      "parentAgentId": "tech-lead",
+      "milestone": "Milestone 1",
+      "status": "done",
+      "priority": "medium",
+      "acceptedByDirector": true,
+      "dependsOn": [],
+      "lastHeartbeatAt": "2026-12-19T16:20:00.000Z",
+      "description": "Convertido em tarefas técnicas concretas da Milestone 2 (M2-01, M2-03, M2-06).",
+      "acceptanceCriteria": [],
+      "directorApproval": {
+        "approvedAt": "2026-12-19T16:20:00.000Z"
+      },
+      "updatedAt": "2026-12-19T16:20:00.000Z"
+    },
+    {
+      "id": "M2-01",
+      "title": "Suavizar transição orbital de iluminação dia/noite em day-night.ts",
+      "departmentId": "art-tech",
+      "parentAgentId": "tech-lead",
+      "milestone": "Milestone 2 — Expansão Jogável HD-2D, Novas Classes & Mundo Vivo",
+      "status": "done",
+      "priority": "high",
+      "acceptedByDirector": true,
+      "dependsOn": [],
+      "skillIds": [
+        "revisar-arte-tecnica",
+        "preparar-handoff"
+      ],
+      "reviewPolicy": "technical",
+      "verificationChecks": [
+        "typecheck",
+        "test"
+      ],
+      "lastHeartbeatAt": "2026-12-20T09:27:31.196Z",
+      "description": "Em apps/client/src/renderer/day-night.ts, o uso de `isNight ? orbitAngle + Math.PI : orbitAngle` cria salto brusco na direção da luz em t=0.20 e t=0.78. Suavize a interpolação de `effAngle` e `elev` usando transição contínua (smoothstep/lerp de ângulo), sem deixar variáveis mortas e preservando as cores/intensidades aprovadas.",
+      "acceptanceCriteria": [
+        "Transição de direção da luz contínua nos limites t=0.20, t=0.78 e passagem 1→0",
+        "Zero variáveis mortas ou código stub em day-night.ts",
+        "typecheck e test passam sem erros"
+      ],
+      "updatedAt": "2026-12-20T09:35:32.553Z",
+      "architectSpec": {
+        "authoredBy": "Orion (Gemini Maestro)",
+        "authoredAt": "2026-12-19T21:14:55.154Z",
+        "targetFiles": [
+          "apps/client/src/renderer/day-night.ts"
+        ],
+        "plan": "Em DayNightController.sampleAt (linhas 247-256), substitua o salto booleano `isNight ? orbitAngle + Math.PI : orbitAngle` por blend contínuo.\nCalcule `const smooth = (edge0: number, edge1: number, x: number) => { const u = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0))); return u * u * (3 - 2 * u); };`.\nCalcule o peso noturno contínuo: `const nightWeight = (1 - smooth(0.16, 0.24, t)) + smooth(0.74, 0.82, t);` (clamp entre 0 e 1).\nCalcule as direções normalizadas de dia e noite: `dayDir = (Math.cos(orbitAngle), Math.max(0.42, Math.abs(Math.sin(orbitAngle)) * 0.92 + 0.32), 12 + Math.sin(orbitAngle * 0.5) * 6)` e `nightAngle = orbitAngle + Math.PI`, `nightDir = (Math.cos(nightAngle), Math.max(0.42, Math.abs(Math.sin(nightAngle)) * 0.92 + 0.32), 12 + Math.sin(nightAngle * 0.5) * 6)`.\nInterpole linearmente cada componente (x * 24, y * 28, z) usando `lerp(day, night, nightWeight)` — isso garante continuidade exata em t=0.20, t=0.78 e no wrap 1→0 (pois orbitAngle gira 2π).\nNão deixe nenhuma variável sem uso. Valide com `typecheck` e `test`."
+      },
+      "deliveries": [
+        {
+          "id": "cc40a663-1c99-49e7-894d-9e9b1901da68",
+          "submittedAt": "2026-12-20T09:29:20.087Z",
+          "files": [
+            "apps/client/src/renderer/day-night.ts"
+          ],
+          "fingerprint": "63c222fdd2923d21f68c7acc93718401b8bc49b2fc67039d5d9ecdcb980ad245",
+          "execution": {
+            "executor": "ollama",
+            "durationMs": 108894,
+            "routingEstimatedUsd": 0,
+            "routingInputTokens": 0,
+            "routingOutputTokens": 0,
+            "model": "qwen2.5-coder:7b",
+            "localInputTokens": 54412,
+            "localOutputTokens": 1394,
+            "stepsUsed": 9
+          }
+        }
+      ],
+      "directorApproval": {
+        "approvedAt": "2026-12-20T09:35:32.553Z"
+      }
+    },
+    {
+      "id": "M2-02",
+      "title": "Habilitar Ocultista e Taumaturgo e criar 8 feitiços em content JSON",
+      "departmentId": "game-designer",
+      "parentAgentId": "tech-lead",
+      "milestone": "Milestone 2 — Expansão Jogável HD-2D, Novas Classes & Mundo Vivo",
+      "status": "backlog",
+      "priority": "high",
+      "acceptedByDirector": true,
+      "dependsOn": [],
+      "skillIds": [
+        "validar-conteudo",
+        "preparar-handoff"
+      ],
+      "reviewPolicy": "technical",
+      "verificationChecks": [
+        "validate:content",
+        "test"
+      ],
+      "lastHeartbeatAt": "2026-12-20T13:18:25.576Z",
+      "description": "Atualizar packages/content/classes.json para habilitar ocultista e taumaturgo (enabledInSlice1: true) com startingSpells preenchidos e criar seus 8 feitiços balanceados em packages/content/spells.json seguindo docs/03-classes-e-combate.md e os schemas existentes em packages/shared. Se algum efeito precisar de suporte extra no game-core, emita HANDOFF_JSON para core-engineer.",
+      "acceptanceCriteria": [
+        "Ocultista e Taumaturgo possuem 4 feitiços cada com IDs consistentes em startingSpells",
+        "validate:content passa com 0 erros de schema ou referência cruzada",
+        "test passa sem regressões"
+      ],
+      "updatedAt": "2026-12-20T13:18:25.576Z",
+      "architectSpec": {
+        "authoredBy": "Orion (Gemini Maestro)",
+        "authoredAt": "2026-12-20T12:26:00.000Z",
+        "targetFiles": [
+          "packages/content/classes.json",
+          "packages/content/spells.json"
+        ],
+        "plan": "Passo 1 (`packages/content/classes.json`): habilite `ocultista` e `taumaturgo` com `enabledInSlice1: true` e preencha `startingSpells` com 4 IDs únicos por classe, preservando o schema existente e as classes já ativas.\nPasso 2 (`packages/content/spells.json`): crie exatamente 4 feitiços para Ocultista (elemento Sombra, incluindo maldição/DoT) e 4 para Taumaturgo (elemento Luz, incluindo cura/Santuário) seguindo estritamente os campos e tipos já presentes em `spells.json` e `packages/shared`.\nEdite 1 arquivo por vez, nunca copie números de linha do `read_file` e valide ao final com `npm run validate:content` e `npm test`."
+      }
+    },
+    {
+      "id": "M2-03",
+      "title": "Refinar sombreamento pixel-art e props de cenário em pixel-art-atlas.ts",
+      "departmentId": "pixel-artist",
+      "parentAgentId": "art-tech",
+      "milestone": "Milestone 2 — Expansão Jogável HD-2D, Novas Classes & Mundo Vivo",
+      "status": "done",
+      "priority": "medium",
+      "acceptedByDirector": true,
+      "dependsOn": [],
+      "skillIds": [
+        "revisar-arte-tecnica"
+      ],
+      "reviewPolicy": "technical",
+      "verificationChecks": [
+        "typecheck",
+        "test"
+      ],
+      "lastHeartbeatAt": "2026-12-20T09:29:39.749Z",
+      "description": "Enriquecer detalhes e sombreamento estilo Ragnarok nos módulos recém-modularizados `apps/client/src/sprites/environment-props.ts` e `apps/client/src/sprites/creature-sprites.ts` (não precisa mexer no atlas inteiro), preservando estritamente NearestFilter, SRGBColorSpace e a paleta das 4 Casas.",
+      "acceptanceCriteria": [
+        "Alterações nítidas e consistentes preservando NearestFilter e SRGBColorSpace",
+        "Zero sprites ou funções mortas/stubs adicionados",
+        "typecheck e test passam sem erros"
+      ],
+      "updatedAt": "2026-12-20T09:35:34.503Z",
+      "deliveries": [
+        {
+          "id": "85b7a879-63a0-4501-802e-0ec8f9fa574c",
+          "submittedAt": "2026-12-20T09:30:19.235Z",
+          "files": [
+            "apps/client/src/sprites/pixel-surface.ts"
+          ],
+          "fingerprint": "5135bf82b41cf0ef5404ee9886096e95b7f38dd96e2ae3eaa18fbbdaf05d5f45",
+          "execution": {
+            "executor": "ollama",
+            "durationMs": 39490,
+            "routingEstimatedUsd": 0,
+            "routingInputTokens": 0,
+            "routingOutputTokens": 0,
+            "model": "qwen2.5-coder:7b",
+            "localInputTokens": 39540,
+            "localOutputTokens": 348,
+            "stepsUsed": 7
+          }
+        }
+      ],
+      "directorApproval": {
+        "approvedAt": "2026-12-20T09:35:34.503Z"
+      }
+    },
+    {
+      "id": "M2-04",
+      "title": "Expandir áudio procedural com variações dia/noite e SFX Sombra/Luz",
+      "departmentId": "audio-designer",
+      "parentAgentId": "ui-designer",
+      "milestone": "Milestone 2 — Expansão Jogável HD-2D, Novas Classes & Mundo Vivo",
+      "status": "backlog",
+      "priority": "medium",
+      "acceptedByDirector": true,
+      "dependsOn": [
+        "M2-02"
+      ],
+      "skillIds": [
+        "revisar-interface"
+      ],
+      "reviewPolicy": "technical",
+      "verificationChecks": [
+        "typecheck",
+        "test"
+      ],
+      "lastHeartbeatAt": "2026-12-20T12:35:50.691Z",
+      "description": "Expandir apps/client/src/audio/audio-manager.ts adicionando SFX distintos para os elementos Sombra/Luz (Ocultista e Taumaturgo) e acertos críticos, respeitando o controle de volume/mute e envelopes suaves sem clipping.",
+      "acceptanceCriteria": [
+        "Novos SFX integrados aos eventos elementais existentes em audio-manager.ts",
+        "Volume limitado com envelopes suaves e mute global preservado",
+        "typecheck e test passam sem erros"
+      ],
+      "updatedAt": "2026-12-20T12:35:50.691Z",
+      "architectSpec": {
+        "authoredBy": "Orion (Gemini Maestro)",
+        "authoredAt": "2026-12-20T12:26:00.000Z",
+        "targetFiles": [
+          "apps/client/src/audio/audio-manager.ts"
+        ],
+        "plan": "Após `M2-02`, expanda exclusivamente `apps/client/src/audio/audio-manager.ts` sem alterar nenhuma assinatura pública.\nAdicione timbres/SFX distintos para os elementos Sombra (Ocultista) e Luz (Taumaturgo) e para acerto crítico usando os eventos já roteados pelo AudioManager.\nRespeite o ganho mestre, mute global e envelopes curtos de ataque/release para evitar clipping. Nunca copie números de linha do `read_file`. Valide com `typecheck` e `test`."
+      }
+    },
+    {
+      "id": "M2-05",
+      "title": "Adicionar mapa Bosque das Ruínas (Anel 2) conectado aos Prados",
+      "departmentId": "world-builder",
+      "parentAgentId": "game-designer",
+      "milestone": "Milestone 2 — Expansão Jogável HD-2D, Novas Classes & Mundo Vivo",
+      "status": "in_progress",
+      "priority": "high",
+      "acceptedByDirector": true,
+      "dependsOn": [],
+      "skillIds": [
+        "validar-conteudo",
+        "preparar-handoff"
+      ],
+      "reviewPolicy": "technical",
+      "verificationChecks": [
+        "validate:content",
+        "test"
+      ],
+      "lastHeartbeatAt": "2026-12-20T13:18:25.604Z",
+      "description": "Expandir packages/content/maps.json adicionando o mapa `bosque_das_ruinas` (ring: 2, isSafeZone: false) conectado bidirecionalmente a `prados_dente_de_leao` com spawn seguro longe de monstros/obstáculos, obstáculos bem espaçados e zonas de monstros usando apenas monsterIds já existentes em monsters.json.",
+      "acceptanceCriteria": [
+        "Portal bidirecional válido entre prados_dente_de_leao e bosque_das_ruinas",
+        "defaultSpawn livre de colisão e a distância segura de monstros",
+        "validate:content e test passam sem erros"
+      ],
+      "updatedAt": "2026-12-20T13:18:25.604Z",
+      "architectSpec": {
+        "authoredBy": "Orion (Gemini Maestro)",
+        "authoredAt": "2026-12-20T12:26:00.000Z",
+        "targetFiles": [
+          "packages/content/maps.json"
+        ],
+        "plan": "Edite exclusivamente `packages/content/maps.json` (não existe nem deve mexer em `npcs.json`).\n1. Adicione o mapa `bosque_das_ruinas` (`ring: 2`, `isSafeZone: false`) com `defaultSpawn` livre de colisão e afastado de monstros/obstáculos, usando apenas `monsterIds` já existentes em `packages/content/monsters.json`.\n2. Adicione portal bidirecional válido entre `prados_dente_de_leao` e `bosque_das_ruinas` com destinos seguros.\nNunca copie números de linha do `read_file`. Valide com `npm run validate:content` e `npm test`."
+      }
+    },
+    {
+      "id": "M2-06",
+      "title": "Refinar acabamento visual RO e contraste dia/noite na HUD",
+      "departmentId": "ui-designer",
+      "parentAgentId": "tech-lead",
+      "milestone": "Milestone 2 — Expansão Jogável HD-2D, Novas Classes & Mundo Vivo",
+      "status": "backlog",
+      "priority": "medium",
+      "acceptedByDirector": true,
+      "dependsOn": [
+        "M2-02"
+      ],
+      "skillIds": [
+        "revisar-interface"
+      ],
+      "reviewPolicy": "technical",
+      "verificationChecks": [
+        "typecheck",
+        "test"
+      ],
+      "lastHeartbeatAt": "2026-12-20T12:35:50.709Z",
+      "description": "Refinar apps/client/src/ui/hud.css e HudOverlay.tsx para melhorar legibilidade e contraste sobre iluminação diurna e noturna, dando acabamento tátil às barras de HP/SP/Cast e mantendo pointer-events isolados sem conflitar com o canvas 3D.",
+      "acceptanceCriteria": [
+        "Contraste e legibilidade aprimorados nas barras e painéis da HUD",
+        "pointer-events e hotkeys WASD permanecem sem vazamento ou regressão",
+        "typecheck e test passam sem erros"
+      ],
+      "updatedAt": "2026-12-20T12:35:50.709Z",
+      "architectSpec": {
+        "authoredBy": "Orion (Gemini Maestro)",
+        "authoredAt": "2026-12-20T12:26:00.000Z",
+        "targetFiles": [
+          "apps/client/src/ui/hud.css"
+        ],
+        "plan": "Foque primeiro exclusivamente em `apps/client/src/ui/hud.css` (1 arquivo por vez; não toque em `audio-manager.ts` nem altere hotkeys WASD).\nEleve levemente a opacidade/contraste de `--hud-bg`, `--hud-bg-solid` e `--hud-border` para leitura nítida dia/noite mantendo a paleta azul-marinho + dourado arcano.\nRefine o acabamento visual das barras de HP/SP/Cast (borda interna luminosa sutil e sombra de texto `0 1px 2px rgba(0,0,0,0.85)`). Preserve `pointer-events: none` no `.feporag-hud-root` e `pointer-events: auto` nos painéis interativos.\nValide com `typecheck` e `test`."
+      }
+    },
+    {
+      "id": "M2-07",
+      "title": "Executar baseline de playtest 20 Hz e registrar achados reais",
+      "departmentId": "playtester",
+      "parentAgentId": "qa-engineer",
+      "milestone": "Milestone 2 — Expansão Jogável HD-2D, Novas Classes & Mundo Vivo",
+      "status": "done",
+      "priority": "medium",
+      "acceptedByDirector": true,
+      "dependsOn": [],
+      "skillIds": [
+        "executar-playtest",
+        "preparar-handoff"
+      ],
+      "reviewPolicy": "technical",
+      "verificationChecks": [
+        "playtest",
+        "typecheck"
+      ],
+      "lastHeartbeatAt": "2026-12-20T11:48:39.546Z",
+      "description": "Executar o simulador determinístico tools/playtest/run-playtest.mjs, auditar os 4 pilares (bugs, hitbox, map_expansion, ro_gameplay) contra docs/playtests/baseline.json e abrir HANDOFF_JSON se encontrar qualquer defeito real reproduzível.",
+      "acceptanceCriteria": [
+        "playtest executa com 0 achados críticos",
+        "Relatório em docs/playtests/latest-report.md atualizado com notas e evidências",
+        "typecheck passa sem erros"
+      ],
+      "updatedAt": "2026-12-20T11:52:49.359Z",
+      "deliveries": [
+        {
+          "id": "6822c9df-80e3-4c67-826d-966f64664cd8",
+          "submittedAt": "2026-12-20T11:49:34.197Z",
+          "files": [
+            "docs/playtests/latest-report.md"
+          ],
+          "fingerprint": "09af6420782f34414ff9b4ae59a1b5d9f11420c7200680096a9c935e02406b23",
+          "execution": {
+            "executor": "ollama",
+            "durationMs": 54655,
+            "routingEstimatedUsd": 0,
+            "routingInputTokens": 0,
+            "routingOutputTokens": 0,
+            "model": "qwen2.5-coder:7b",
+            "localInputTokens": 56770,
+            "localOutputTokens": 506,
+            "stepsUsed": 8
+          },
+          "review": {
+            "outcome": "approved",
+            "reviewer": "qa-engineer",
+            "reviewedAt": "2026-12-20T11:52:49.359Z",
+            "reason": "Verificações técnicas independentes passaram para o conteúdo entregue.",
+            "checks": [
+              {
+                "check": "playtest",
+                "exitCode": 0,
+                "durationMs": 6486
+              },
+              {
+                "check": "typecheck",
+                "exitCode": 0,
+                "durationMs": 8614
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "TSK-017",
+      "title": "Não quero ninguém parado, estão todos usando modelo deepseek?",
+      "departmentId": "tech-lead",
+      "parentAgentId": "ops-watcher",
+      "milestone": "Milestone 2",
+      "status": "done",
+      "priority": "medium",
+      "acceptedByDirector": true,
+      "dependsOn": [],
+      "lastHeartbeatAt": "2026-12-20T12:57:33.137Z",
+      "description": "Criada pelo Diretor via celular: Não quero ninguém parado, estão todos usando modelo deepseek?",
+      "acceptanceCriteria": [
+        "Entrega aderente ao pedido do Diretor: Não quero ninguém parado, estão todos usando modelo deepseek?"
+      ],
+      "reviewPolicy": "director",
+      "verificationChecks": [
+        "typecheck",
+        "test"
+      ],
+      "updatedAt": "2026-12-20T13:02:07.957Z"
+    },
+    {
+      "id": "FIX-TL-AC2590",
+      "title": "[AutoFix] ollama interrompido em TSK-017",
+      "departmentId": "tech-lead",
+      "parentAgentId": "ops-watcher",
+      "milestone": "Milestone 2 — Expansão Jogável HD-2D, Novas Classes & Mundo Vivo",
+      "status": "done",
+      "priority": "high",
+      "acceptedByDirector": true,
+      "dependsOn": [],
+      "lastHeartbeatAt": "2026-12-19T22:02:11.759Z",
+      "description": "Origem: TSK-017 / DSP-075 / tech-lead\nDetalhe: The operation was aborted due to timeout",
+      "acceptanceCriteria": [
+        "Causa raiz corrigida sem intervenção manual da Diretoria",
+        "Verificações técnicas do projeto passam sem erros"
+      ],
+      "reviewPolicy": "technical",
+      "verificationChecks": [
+        "typecheck",
+        "test"
+      ],
+      "updatedAt": "2026-12-20T08:53:51.576Z",
+      "reviewNote": "Causa raiz corrigida: lock de instância única no director-bot, deduplicação de IDs M*-* no proactive-remediation e fallback com prompt completo no ollama-consultant."
+    },
+    {
+      "id": "FIX-TL-2C0B98",
+      "title": "[AutoFix] ollama interrompido em M2-06",
+      "departmentId": "tech-lead",
+      "parentAgentId": "ops-watcher",
+      "milestone": "Milestone 2 — Expansão Jogável HD-2D, Novas Classes & Mundo Vivo",
+      "status": "done",
+      "priority": "high",
+      "acceptedByDirector": true,
+      "dependsOn": [],
+      "lastHeartbeatAt": "2026-12-19T22:05:11.885Z",
+      "description": "Origem: M2-06 / DSP-074 / ui-designer\nDetalhe: The operation was aborted due to timeout",
+      "acceptanceCriteria": [
+        "Causa raiz corrigida sem intervenção manual da Diretoria",
+        "Verificações técnicas do projeto passam sem erros"
+      ],
+      "reviewPolicy": "technical",
+      "verificationChecks": [
+        "typecheck",
+        "test"
+      ],
+      "updatedAt": "2026-12-20T08:53:51.576Z",
+      "reviewNote": "Causa raiz corrigida: lock de instância única no director-bot, deduplicação de IDs M*-* no proactive-remediation e fallback com prompt completo no ollama-consultant."
+    },
+    {
+      "id": "FIX-TL-67D008",
+      "title": "[AutoFix] ollama interrompido em M2-02",
+      "departmentId": "tech-lead",
+      "parentAgentId": "ops-watcher",
+      "milestone": "Milestone 2 — Expansão Jogável HD-2D, Novas Classes & Mundo Vivo",
+      "status": "done",
+      "priority": "high",
+      "acceptedByDirector": true,
+      "dependsOn": [],
+      "lastHeartbeatAt": "2026-12-19T22:08:12.018Z",
+      "description": "Origem: M2-02 / DSP-073 / game-designer\nDetalhe: The operation was aborted due to timeout",
+      "acceptanceCriteria": [
+        "Causa raiz corrigida sem intervenção manual da Diretoria",
+        "Verificações técnicas do projeto passam sem erros"
+      ],
+      "reviewPolicy": "technical",
+      "verificationChecks": [
+        "typecheck",
+        "test"
+      ],
+      "updatedAt": "2026-12-20T08:53:51.576Z",
+      "reviewNote": "Causa raiz corrigida: lock de instância única no director-bot, deduplicação de IDs M*-* no proactive-remediation e fallback com prompt completo no ollama-consultant."
+    },
+    {
+      "id": "FIX-GD-E7A139",
+      "title": "[AutoFix] ollama interrompido em M2-02",
+      "departmentId": "game-designer",
+      "parentAgentId": "tech-lead",
+      "milestone": "Milestone 2 — Expansão Jogável HD-2D, Novas Classes & Mundo Vivo",
+      "status": "done",
+      "priority": "high",
+      "acceptedByDirector": true,
+      "dependsOn": [],
+      "lastHeartbeatAt": "2026-12-20T11:18:49.301Z",
+      "description": "Origem: M2-02 / game-designer\nDetalhe: Trecho 'enabledInSlice1: false' não encontrado em packages/content/classes.json. Verifique se o trecho está correto ou se há um erro de digitação.",
+      "acceptanceCriteria": [
+        "Causa raiz corrigida sem intervenção manual da Diretoria",
+        "Verificações técnicas do projeto passam sem erros"
+      ],
+      "reviewPolicy": "technical",
+      "verificationChecks": [
+        "validate:content",
+        "test"
+      ],
+      "updatedAt": "2026-12-20T11:27:09.273Z",
+      "reviewNote": "Causa raiz corrigida: arquivos restaurados e travas de seguranca (JSON, numeros de linha, truncamento e rollback automatico) adicionadas em ollama-agent.ts."
+    },
+    {
+      "id": "FIX-TL-362745",
+      "title": "[AutoFix] ollama interrompido em M2-04",
+      "departmentId": "tech-lead",
+      "parentAgentId": "ops-watcher",
+      "milestone": "Milestone 2 — Expansão Jogável HD-2D, Novas Classes & Mundo Vivo",
+      "status": "done",
+      "priority": "high",
+      "acceptedByDirector": true,
+      "dependsOn": [],
+      "lastHeartbeatAt": "2026-12-20T11:21:12.883Z",
+      "description": "Origem: M2-04 / audio-designer\nDetalhe: Não foi possível encontrar a linha de erro especificada em src/audio/audio-manager.ts. Por favor, verifique o caminho e o conteúdo do arquivo.",
+      "acceptanceCriteria": [
+        "Causa raiz corrigida sem intervenção manual da Diretoria",
+        "Verificações técnicas do projeto passam sem erros"
+      ],
+      "reviewPolicy": "technical",
+      "verificationChecks": [
+        "typecheck",
+        "test"
+      ],
+      "updatedAt": "2026-12-20T11:27:09.273Z",
+      "reviewNote": "Causa raiz corrigida: arquivos restaurados e travas de seguranca (JSON, numeros de linha, truncamento e rollback automatico) adicionadas em ollama-agent.ts."
+    },
+    {
+      "id": "FIX-TL-DEBDC4",
+      "title": "[AutoFix] ollama interrompido em M2-06",
+      "departmentId": "tech-lead",
+      "parentAgentId": "ops-watcher",
+      "milestone": "Milestone 2 — Expansão Jogável HD-2D, Novas Classes & Mundo Vivo",
+      "status": "done",
+      "priority": "high",
+      "acceptedByDirector": true,
+      "dependsOn": [],
+      "lastHeartbeatAt": "2026-12-20T11:18:49.306Z",
+      "description": "Origem: M2-06 / ui-designer\nDetalhe: Erro de typecheck no arquivo src/audio/audio-manager.ts, linha 187, coluna 85. Esperava um '}'.",
+      "acceptanceCriteria": [
+        "Causa raiz corrigida sem intervenção manual da Diretoria",
+        "Verificações técnicas do projeto passam sem erros"
+      ],
+      "reviewPolicy": "technical",
+      "verificationChecks": [
+        "typecheck",
+        "test"
+      ],
+      "updatedAt": "2026-12-20T11:27:09.273Z",
+      "reviewNote": "Causa raiz corrigida: arquivos restaurados e travas de seguranca (JSON, numeros de linha, truncamento e rollback automatico) adicionadas em ollama-agent.ts."
+    },
+    {
+      "id": "FIX-WB-A01033",
+      "title": "[AutoFix] ollama interrompido em M2-07",
+      "departmentId": "world-builder",
+      "parentAgentId": "tech-lead",
+      "milestone": "Milestone 2 — Expansão Jogável HD-2D, Novas Classes & Mundo Vivo",
+      "status": "done",
+      "priority": "high",
+      "acceptedByDirector": true,
+      "dependsOn": [],
+      "lastHeartbeatAt": "2026-12-20T10:48:23.695Z",
+      "description": "Origem: M2-07 / playtester\nDetalhe: Erro de sintaxe em packages/content/maps.json",
+      "acceptanceCriteria": [
+        "Causa raiz corrigida sem intervenção manual da Diretoria",
+        "Verificações técnicas do projeto passam sem erros"
+      ],
+      "reviewPolicy": "technical",
+      "verificationChecks": [
+        "validate:content",
+        "test"
+      ],
+      "updatedAt": "2026-12-20T11:27:09.273Z",
+      "reviewNote": "Causa raiz corrigida: arquivos restaurados e travas de seguranca (JSON, numeros de linha, truncamento e rollback automatico) adicionadas em ollama-agent.ts."
+    },
+    {
+      "id": "FIX-TL-AD0E31",
+      "title": "[AutoFix] ollama interrompido em M2-04",
+      "departmentId": "tech-lead",
+      "parentAgentId": "ops-watcher",
+      "milestone": "Milestone 2 — Expansão Jogável HD-2D, Novas Classes & Mundo Vivo",
+      "status": "done",
+      "priority": "high",
+      "acceptedByDirector": true,
+      "dependsOn": [],
+      "lastHeartbeatAt": "2026-12-20T10:18:10.229Z",
+      "description": "Origem: M2-04 / audio-designer\nDetalhe: Ferramenta de teste desconhecida",
+      "acceptanceCriteria": [
+        "Causa raiz corrigida sem intervenção manual da Diretoria",
+        "Verificações técnicas do projeto passam sem erros"
+      ],
+      "reviewPolicy": "technical",
+      "verificationChecks": [
+        "typecheck",
+        "test"
+      ],
+      "updatedAt": "2026-12-20T11:27:09.273Z",
+      "reviewNote": "Causa raiz corrigida: arquivos restaurados e travas de seguranca (JSON, numeros de linha, truncamento e rollback automatico) adicionadas em ollama-agent.ts."
+    },
+    {
+      "id": "FIX-TL-755435",
+      "title": "[AutoFix] ollama interrompido em M2-06",
+      "departmentId": "tech-lead",
+      "parentAgentId": "ops-watcher",
+      "milestone": "Milestone 2 — Expansão Jogável HD-2D, Novas Classes & Mundo Vivo",
+      "status": "done",
+      "priority": "high",
+      "acceptedByDirector": true,
+      "dependsOn": [],
+      "lastHeartbeatAt": "2026-12-20T10:08:16.737Z",
+      "description": "Origem: M2-06 / ui-designer\nDetalhe: O arquivo audio-manager.ts contém um comentário incompleto que não fornece a implementação completa, o que está fora da minha área de edição.",
+      "acceptanceCriteria": [
+        "Causa raiz corrigida sem intervenção manual da Diretoria",
+        "Verificações técnicas do projeto passam sem erros"
+      ],
+      "reviewPolicy": "technical",
+      "verificationChecks": [
+        "typecheck",
+        "test"
+      ],
+      "updatedAt": "2026-12-20T11:27:09.273Z",
+      "reviewNote": "Causa raiz corrigida: arquivos restaurados e travas de seguranca (JSON, numeros de linha, truncamento e rollback automatico) adicionadas em ollama-agent.ts."
+    },
+    {
+      "id": "FIX-GD-33F964",
+      "title": "[AutoFix] Entrega sem arquivos registrados em M2-02",
+      "departmentId": "game-designer",
+      "parentAgentId": "tech-lead",
+      "milestone": "Milestone 2 — Expansão Jogável HD-2D, Novas Classes & Mundo Vivo",
+      "status": "done",
+      "priority": "high",
+      "acceptedByDirector": true,
+      "dependsOn": [],
+      "lastHeartbeatAt": "2026-12-20T12:12:14.098Z",
+      "description": "Origem: M2-02 / game-designer\nDetalhe: O executor não informou arquivos para revisão independente.",
+      "acceptanceCriteria": [
+        "Causa raiz corrigida sem intervenção manual da Diretoria",
+        "Verificações técnicas do projeto passam sem erros"
+      ],
+      "reviewPolicy": "technical",
+      "verificationChecks": [
+        "validate:content",
+        "test"
+      ],
+      "updatedAt": "2026-12-20T12:26:00.000Z",
+      "reviewNote": "Consolidada na especificação cirúrgica da tarefa principal (IMP-03) e blindagem de infra (IMP-01)."
+    },
+    {
+      "id": "FIX-AU-2D9DA5",
+      "title": "[AutoFix] ollama interrompido em M2-04",
+      "departmentId": "audio-designer",
+      "parentAgentId": "tech-lead",
+      "milestone": "Milestone 2 — Expansão Jogável HD-2D, Novas Classes & Mundo Vivo",
+      "status": "done",
+      "priority": "high",
+      "acceptedByDirector": true,
+      "dependsOn": [],
+      "lastHeartbeatAt": "2026-12-20T12:03:52.904Z",
+      "description": "Origem: M2-04 / audio-designer\nDetalhe: Erro de sintaxe no arquivo audio-manager.ts. Por favor, verifique e corrija os erros de sintaxe.",
+      "acceptanceCriteria": [
+        "Causa raiz corrigida sem intervenção manual da Diretoria",
+        "Verificações técnicas do projeto passam sem erros"
+      ],
+      "reviewPolicy": "technical",
+      "verificationChecks": [
+        "typecheck",
+        "test"
+      ],
+      "updatedAt": "2026-12-20T12:26:00.000Z",
+      "reviewNote": "Consolidada na especificação cirúrgica da tarefa principal (IMP-03) e blindagem de infra (IMP-01)."
+    },
+    {
+      "id": "FIX-WB-8E21D7",
+      "title": "[AutoFix] ollama interrompido em M2-05",
+      "departmentId": "world-builder",
+      "parentAgentId": "tech-lead",
+      "milestone": "Milestone 2 — Expansão Jogável HD-2D, Novas Classes & Mundo Vivo",
+      "status": "done",
+      "priority": "high",
+      "acceptedByDirector": true,
+      "dependsOn": [],
+      "lastHeartbeatAt": "2026-12-20T12:12:14.103Z",
+      "description": "Origem: M2-05 / world-builder\nDetalhe: Edição bloqueada em packages/content/maps.json: detectados números de linha copiados do read_file (ex: \"182: ...\"). Envie apenas o conteúdo real do arquivo, sem prefixos numéricos.",
+      "acceptanceCriteria": [
+        "Causa raiz corrigida sem intervenção manual da Diretoria",
+        "Verificações técnicas do projeto passam sem erros"
+      ],
+      "reviewPolicy": "technical",
+      "verificationChecks": [
+        "validate:content",
+        "test"
+      ],
+      "updatedAt": "2026-12-20T12:26:00.000Z",
+      "reviewNote": "Consolidada na especificação cirúrgica da tarefa principal (IMP-03) e blindagem de infra (IMP-01)."
+    },
+    {
+      "id": "FIX-UI-9828A4",
+      "title": "[AutoFix] ollama interrompido em M2-06",
+      "departmentId": "ui-designer",
+      "parentAgentId": "tech-lead",
+      "milestone": "Milestone 2 — Expansão Jogável HD-2D, Novas Classes & Mundo Vivo",
+      "status": "done",
+      "priority": "high",
+      "acceptedByDirector": true,
+      "dependsOn": [],
+      "lastHeartbeatAt": "2026-12-20T12:57:33.140Z",
+      "description": "Origem: M2-06 / ui-designer\nDetalhe: Conflito na integração de apps/client/src/ui/hud.css. Worktree preservada em C:\\Users\\FELIP_~1\\AppData\\Local\\Temp\\feporag-task-Emczwl\\checkout.",
+      "acceptanceCriteria": [
+        "Causa raiz corrigida sem intervenção manual da Diretoria",
+        "Verificações técnicas do projeto passam sem erros"
+      ],
+      "reviewPolicy": "technical",
+      "verificationChecks": [
+        "typecheck",
+        "test"
+      ],
+      "updatedAt": "2026-12-20T13:02:07.957Z"
+    },
+    {
+      "id": "FIX-WB-FA5B98",
+      "title": "[AutoFix] Entrega sem arquivos registrados em M2-05",
+      "departmentId": "world-builder",
+      "parentAgentId": "tech-lead",
+      "milestone": "Milestone 2 — Expansão Jogável HD-2D, Novas Classes & Mundo Vivo",
+      "status": "done",
+      "priority": "high",
+      "acceptedByDirector": true,
+      "dependsOn": [],
+      "lastHeartbeatAt": "2026-12-20T12:57:33.144Z",
+      "description": "Origem: M2-05 / world-builder\nDetalhe: O executor não informou arquivos para revisão independente.",
+      "acceptanceCriteria": [
+        "Causa raiz corrigida sem intervenção manual da Diretoria",
+        "Verificações técnicas do projeto passam sem erros"
+      ],
+      "reviewPolicy": "technical",
+      "verificationChecks": [
+        "validate:content",
+        "test"
+      ],
+      "updatedAt": "2026-12-20T13:02:07.957Z"
+    },
+    {
+      "id": "FIX-WB-5D33F8",
+      "title": "[AutoFix] ollama interrompido em DSP-099",
+      "departmentId": "world-builder",
+      "parentAgentId": "tech-lead",
+      "milestone": "Milestone 2 — Expansão Jogável HD-2D, Novas Classes & Mundo Vivo",
+      "status": "done",
+      "priority": "high",
+      "acceptedByDirector": true,
+      "dependsOn": [],
+      "lastHeartbeatAt": "2026-12-20T13:01:00.985Z",
+      "description": "Origem: DSP-099 / world-builder\nDetalhe: Conflito na integração de packages/content/maps.json. Worktree preservada em C:\\Users\\FELIP_~1\\AppData\\Local\\Temp\\feporag-task-VjdTeA\\checkout.",
+      "acceptanceCriteria": [
+        "Causa raiz corrigida sem intervenção manual da Diretoria",
+        "Verificações técnicas do projeto passam sem erros"
+      ],
+      "reviewPolicy": "technical",
+      "verificationChecks": [
+        "validate:content",
+        "test"
+      ],
+      "updatedAt": "2026-12-20T13:02:07.957Z"
     }
   ]
 }

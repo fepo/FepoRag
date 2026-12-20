@@ -7,10 +7,12 @@ import {
   evaluateProgressWorthReporting,
   evaluateSprintImprovements,
   evaluateTrafficLight,
+  inferTechnicalOwner,
   pruneContextBlocks,
   reviewCodeChanges,
   routeTaskModel,
   splitMarkdownBlocks,
+  triageDirectorInboxItem,
 } from '../src/index.js';
 
 function createMockFetch(handler: (body: Record<string, unknown>) => unknown): typeof fetch {
@@ -377,4 +379,206 @@ test('evaluateSprintImprovements surfaces IDENTITY.md candidates and idle agents
   assert.deepEqual(report.idleDepartments, ['core-engineer']);
   assert.equal(report.identityCandidates.length, 1);
   assert.equal(report.identityCandidates[0]?.departmentId, 'ux-reviewer');
+});
+
+test('routeTaskModel routes playtester to flash_lite and classifyDirectorMessage detects Ragnarok playtest prompts', async () => {
+  const jev = new JevClient({ apiKey: null });
+  const routing = await routeTaskModel(jev, {
+    id: 'PT-01',
+    title: 'Playtest ativo de hitbox e jogabilidade',
+    departmentId: 'playtester',
+    priority: 'medium',
+  });
+  assert.equal(routing.model, 'flash_lite');
+  assert.equal(routing.source, 'deterministic');
+
+  const msg = await classifyDirectorMessage(jev, {
+    text: 'Ronan, rode um playtest de hitbox e jogabilidade estilo Ragnarok',
+    openInbox: [],
+    pendingShowcases: [],
+  });
+  assert.equal(msg.departmentId, 'playtester');
+});
+
+test('routeTaskModel routes item-designer to flash_lite and classifyDirectorMessage detects item design prompts', async () => {
+  const offline = new JevClient({ apiKey: null });
+  const routed = await routeTaskModel(offline, {
+    title: 'Criar ícones pixel-art das varinhas iniciais',
+    departmentId: 'item-designer',
+  });
+  assert.equal(routed.model, 'flash_lite');
+
+  const msg = await classifyDirectorMessage(offline, {
+    text: 'pede para a Kira criar imagem de item e lore das relíquias',
+    openInbox: [],
+    pendingShowcases: [],
+  });
+  assert.equal(msg.departmentId, 'item-designer');
+});
+
+test('triageDirectorInboxItem routes operational errors to technical owners and preserves director decisions', async () => {
+  const offline = new JevClient({ apiKey: null });
+
+  const npmErr = await triageDirectorInboxItem(offline, {
+    id: 'INB-023',
+    type: 'question',
+    departmentId: 'qa-engineer',
+    title: '[Executor] codex interrompido: DSP-055',
+    summary: "Falha ao preparar dependências offline. npm error code ENOTCACHED request to https://registry.npmjs.org/zod failed. Worktree preservada em C:\\Temp\\feporag-task-DIGKFJ\\checkout.",
+  });
+  assert.equal(npmErr.route, 'agent_remediation');
+  assert.equal(npmErr.ownerDepartmentId, 'tech-lead');
+  assert.equal(npmErr.shouldCreateTask, true);
+
+  const hudErr = await triageDirectorInboxItem(offline, {
+    id: 'INB-012',
+    type: 'question',
+    departmentId: 'qa-engineer',
+    title: '[Executor] ollama interrompido: DSP-020',
+    summary: 'O typecheck falhou devido a erros de tipo em src/ui/HudOverlay.tsx.',
+  });
+  assert.equal(hudErr.route, 'agent_remediation');
+  assert.equal(hudErr.ownerDepartmentId, 'ui-designer');
+  assert.equal(hudErr.shouldCreateTask, true);
+
+  const busyErr = await triageDirectorInboxItem(offline, {
+    id: 'INB-019',
+    type: 'question',
+    departmentId: 'tech-lead',
+    title: '[Executor] ollama interrompido: DSP-051',
+    summary: 'Qwen local ocupado. Worktree preservada.',
+  });
+  assert.equal(busyErr.route, 'agent_remediation');
+  assert.equal(busyErr.shouldCreateTask, false);
+
+  const reviewCfg = await triageDirectorInboxItem(offline, {
+    id: 'INB-018',
+    type: 'question',
+    departmentId: 'ux-reviewer',
+    title: '[Revisão] TSK-010 precisa de decisão',
+    summary: 'Faltam política técnica, critérios ou verificações aplicáveis para aceite automático.',
+  });
+  assert.equal(reviewCfg.route, 'agent_remediation');
+  assert.equal(reviewCfg.ownerDepartmentId, 'tech-lead');
+  assert.equal(reviewCfg.category, 'review_config');
+  assert.equal(reviewCfg.shouldCreateTask, true);
+
+  const approval = await triageDirectorInboxItem(offline, {
+    id: 'INB-002',
+    type: 'approval',
+    departmentId: 'tech-lead',
+    title: 'Sinal verde para Milestone 1',
+    summary: 'Podemos abrir a Milestone 1?',
+  });
+  assert.equal(approval.route, 'director');
+
+  const selfImp = await triageDirectorInboxItem(offline, {
+    id: 'INB-099',
+    type: 'self-improvement',
+    departmentId: 'art-tech',
+    title: 'Regra de contraste',
+    summary: 'Validar lanternas à noite.',
+  });
+  assert.equal(selfImp.route, 'director');
+
+  const loreQ = await triageDirectorInboxItem(offline, {
+    id: 'INB-001',
+    type: 'question',
+    departmentId: 'game-designer',
+    title: 'Validação dos nomes oficiais de Lore e Classes',
+    summary: 'Você aprova os nomes das 4 Casas e 5 Classes propostas?',
+  });
+  assert.equal(loreQ.route, 'director');
+
+  const strategicAutonomy = await triageDirectorInboxItem(offline, {
+    type: 'question',
+    departmentId: 'tech-lead',
+    title: '[Autonomia] Decisão do Diretor',
+    summary: 'Devemos priorizar o Anel 2 ou o sistema de Alquimia nesta Milestone?',
+  });
+  assert.equal(strategicAutonomy.route, 'director');
+
+  assert.equal(inferTechnicalOwner('Erro em packages/game-core/src/simulation/engine.ts'), 'core-engineer');
+  assert.equal(inferTechnicalOwner('Erro em apps/client/src/sprites/hero.png'), 'pixel-artist');
+  assert.equal(inferTechnicalOwner('Erro em apps/client/src/audio/sfx.ts'), 'audio-designer');
+  assert.equal(inferTechnicalOwner('Erro em packages/content/maps.json'), 'world-builder');
+  assert.equal(inferTechnicalOwner('Erro em packages/content/items.json'), 'item-designer');
+  assert.equal(inferTechnicalOwner('Erro em apps/client/src/sprites/items/wand.ts'), 'item-designer');
+  assert.equal(inferTechnicalOwner('Erro em packages/content/spells.json'), 'game-designer');
+  assert.equal(inferTechnicalOwner('Nenhuma atividade encontrada em docs/reviews/ sobre contraste visual'), 'ux-reviewer');
+  assert.equal(inferTechnicalOwner('Nenhuma atividade encontrada em docs/reviews/'), 'repo-auditor');
+  assert.equal(inferTechnicalOwner('Conflito na integração de tests/qa-checks.js'), 'qa-engineer');
+});
+
+test('classifyDirectorMessage treats "quero saber da agencia" as status_report instead of create_task', async () => {
+  const offline = new JevClient({ apiKey: null });
+  const msg = await classifyDirectorMessage(offline, {
+    text: 'quero saber da agencia',
+    openInbox: [],
+    pendingShowcases: [],
+  });
+  assert.equal(msg.intent, 'status_report');
+});
+
+test('classifyDirectorMessage handles DeepSeek mode, Cronos, planning, unblock, approve task, and avoids bogus create_task', async () => {
+  const offline = new JevClient({ apiKey: null });
+
+  const question = await classifyDirectorMessage(offline, {
+    text: 'Não quero ninguém parado, estão todos usando modelo deepseek?',
+    openInbox: [],
+    pendingShowcases: [],
+  });
+  assert.notEqual(question.intent, 'create_task');
+  assert.notEqual(question.intent, 'switch_deepseek_mode');
+
+  const switchDs = await classifyDirectorMessage(offline, {
+    text: 'Ativa o modo deepseek gratuito agora',
+    openInbox: [],
+    pendingShowcases: [],
+  });
+  assert.equal(switchDs.intent, 'switch_deepseek_mode');
+
+  const switchAuto = await classifyDirectorMessage(offline, {
+    text: 'Volta pro modo auto gemini',
+    openInbox: [],
+    pendingShowcases: [],
+  });
+  assert.equal(switchAuto.intent, 'switch_auto_mode');
+
+  const runCronos = await classifyDirectorMessage(offline, {
+    text: 'Roda o ciclo do cronos agora',
+    openInbox: [],
+    pendingShowcases: [],
+  });
+  assert.equal(runCronos.intent, 'run_cronos');
+
+  const planSprint = await classifyDirectorMessage(offline, {
+    text: 'Planeja novas tarefas da sprint',
+    openInbox: [],
+    pendingShowcases: [],
+  });
+  assert.equal(planSprint.intent, 'plan_sprint');
+
+  const unblock = await classifyDirectorMessage(offline, {
+    text: 'Destrava a lyra',
+    openInbox: [],
+    pendingShowcases: [],
+  });
+  assert.equal(unblock.intent, 'unblock_department');
+  assert.equal(unblock.departmentId, 'art-tech');
+
+  const approveTask = await classifyDirectorMessage(offline, {
+    text: 'Aprova a tarefa AUT-123-1',
+    openInbox: [],
+    pendingShowcases: [],
+  });
+  assert.equal(approveTask.intent, 'approve_task');
+  assert.equal(approveTask.targetId, 'AUT-123-1');
+
+  const menu = await classifyDirectorMessage(offline, {
+    text: 'menu',
+    openInbox: [],
+    pendingShowcases: [],
+  });
+  assert.equal(menu.intent, 'show_menu');
 });

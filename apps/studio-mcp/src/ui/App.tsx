@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   useApp,
   useHostFonts,
@@ -6,6 +6,7 @@ import {
 } from '@modelcontextprotocol/ext-apps/react';
 import { z } from 'zod';
 import {
+  Activity,
   Bell,
   Building2,
   Check,
@@ -14,6 +15,7 @@ import {
   FileText,
   KanbanSquare,
   MessageSquarePlus,
+  Pause,
   Play,
   Plus,
   RefreshCw,
@@ -21,10 +23,12 @@ import {
   Send,
   ShieldAlert,
   Sparkles,
+  Square,
   Trash2,
   X,
 } from 'lucide-react';
 import type {
+  AgentMessage,
   BacklogAuditReport,
   DepartmentConfig,
   DepartmentId,
@@ -33,12 +37,48 @@ import type {
   ShowcaseItem,
   StudioState,
   StudioTask,
+  TaskCheck,
   TaskPriority,
+  TaskReviewPolicy,
   TaskStatus,
 } from '../shared/types';
 
-type TabKey = 'office' | 'inbox' | 'board' | 'showcases';
+type TabKey = 'office' | 'inbox' | 'board' | 'showcases' | 'ops';
 type DeptDocTab = 'identity' | 'memory' | 'retrospectives' | 'boundaries';
+
+interface GameServerState {
+  running: boolean;
+  starting: boolean;
+  managed: boolean;
+  pid: number | null;
+  url: string;
+  lastError: string | null;
+}
+
+interface RuntimeConfigState {
+  aiMode: 'auto' | 'deepseek_only';
+  deepseekModel: string;
+  fallbackActive: boolean;
+  fallbackReason: string | null;
+  fallbackActivatedAt: string | null;
+  fallbackUntil: string | null;
+  activeSprintRoster?: string[];
+  updatedAt: string;
+  updatedBy: string;
+}
+
+const ALL_CHECKS: TaskCheck[] = ['typecheck', 'test', 'validate:content', 'qa', 'playtest'];
+
+const NO_FULL_STATE_TOOLS = new Set([
+  'studio_read_file',
+  'studio_jev_prepare_dispatch',
+  'studio_jev_sprint_review',
+  'studio_game_server_status',
+  'director_start_game_server',
+  'director_stop_game_server',
+  'studio_get_runtime_config',
+  'director_set_ai_mode',
+]);
 
 const STATUS_LABELS: Record<string, string> = {
   idle: 'Livre',
@@ -106,7 +146,7 @@ export default function App() {
 
   // Showcase feedback drafts & filter
   const [showcaseDrafts, setShowcaseDrafts] = useState<Record<string, string>>({});
-  const [showcaseFilter, setShowcaseFilter] = useState<'all' | 'pending' | 'approved'>('all');
+  const [showcaseFilter, setShowcaseFilter] = useState<'all' | 'pending_review' | 'changes_requested' | 'approved'>('all');
   const [fileModal, setFileModal] = useState<{
     relativePath: string;
     content: string;
@@ -114,15 +154,27 @@ export default function App() {
     truncated?: boolean;
   } | null>(null);
 
+  // Runtime & Game Server status
+  const [gameServerStatus, setGameServerStatus] = useState<GameServerState | null>(null);
+  const [buildingGame, setBuildingGame] = useState(false);
+  const [runtimeConfig, setRuntimeConfig] = useState<RuntimeConfigState | null>(null);
+  const [sentIdentityKeys, setSentIdentityKeys] = useState<string[]>([]);
+  const [opsMsgDrafts, setOpsMsgDrafts] = useState<Record<string, string>>({});
+  const busyRef = useRef(false);
+  const initLoadedRef = useRef(false);
+
   // Kanban filters & new task form
   const [boardDeptFilter, setBoardDeptFilter] = useState<DepartmentId | 'all'>('all');
   const [showNewTask, setShowNewTask] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskDept, setNewTaskDept] = useState<DepartmentId>('tech-lead');
   const [newTaskParent, setNewTaskParent] = useState<DepartmentId>('ops-watcher');
-  const [newTaskMilestone, setNewTaskMilestone] = useState('Milestone 1');
+  const [newTaskMilestone, setNewTaskMilestone] = useState('');
   const [newTaskPriority, setNewTaskPriority] = useState<TaskPriority>('medium');
   const [newTaskDesc, setNewTaskDesc] = useState('');
+  const [newTaskReviewPolicy, setNewTaskReviewPolicy] = useState<TaskReviewPolicy>('director');
+  const [newTaskChecks, setNewTaskChecks] = useState<TaskCheck[]>(['typecheck', 'test']);
+  const [newTaskCriteria, setNewTaskCriteria] = useState('');
   const [auditReport, setAuditReport] = useState<BacklogAuditReport | null>(null);
   const [sprintReview, setSprintReview] = useState<{
     milestone: string;
@@ -150,8 +202,18 @@ export default function App() {
   const applyToolResult = useCallback((raw: unknown) => {
     const result = raw as { structuredContent?: Record<string, unknown> } | undefined;
     const sc = result?.structuredContent;
-    if (!sc || !sc.orgChart) return;
-    setStudio(sc as unknown as StudioState);
+    if (!sc) return;
+    if (sc.gameServer && typeof sc.gameServer === 'object') {
+      setGameServerStatus(sc.gameServer as GameServerState);
+    }
+    if (sc.runtimeConfig && typeof sc.runtimeConfig === 'object') {
+      setRuntimeConfig(sc.runtimeConfig as RuntimeConfigState);
+    }
+    if (sc.orgChart) {
+      const nextStudio = sc as unknown as StudioState;
+      setStudio(nextStudio);
+      setNewTaskMilestone((curr) => curr || nextStudio.orgChart.currentMilestone);
+    }
     if (typeof sc.initialTab === 'string') {
       setActiveTab(sc.initialTab as TabKey);
     }
@@ -186,14 +248,13 @@ export default function App() {
   const callTool = useCallback(
     async (name: string, args: Record<string, unknown> = {}, successMsg?: string) => {
       if (!app) return null;
+      busyRef.current = true;
       setBusy(true);
       try {
         const uiArgs =
           name === 'studio_get_state'
             ? { scope: 'full', ...args }
-            : name === 'studio_read_file' ||
-                name === 'studio_jev_prepare_dispatch' ||
-                name === 'studio_jev_sprint_review'
+            : NO_FULL_STATE_TOOLS.has(name)
               ? args
               : { includeFullState: true, ...args };
         const res = (await app.callServerTool({ name, arguments: uiArgs })) as {
@@ -214,6 +275,7 @@ export default function App() {
         flash(`Erro: ${msg}`);
         return null;
       } finally {
+        busyRef.current = false;
         setBusy(false);
       }
     },
@@ -289,32 +351,74 @@ export default function App() {
     [flash],
   );
 
-  const openPreviewUrl = useCallback(
-    async (url: string) => {
-      if (!app) return;
+  const openWorkspaceFileInEditorOnly = useCallback(
+    async (relativePath: string) => {
+      if (!app || !studio) return;
+      const uri = toFileUri(studio.repoRoot, relativePath);
       try {
         const res = await app.request(
           {
             method: 'com.google.antigravity/toggle-aux-pane',
-            params: { tabType: 'browserView', uri: url },
+            params: { tabType: 'fileView', uri },
           } as unknown as Parameters<typeof app.request>[0],
           z.object({ isError: z.boolean().optional() }).passthrough(),
         );
-        if (!res?.isError) {
-          flash(`Abrindo ${url} no painel lateral...`);
-          return;
+        if (res?.isError) {
+          await copyText(relativePath, 'Caminho do arquivo');
         }
       } catch {
-        // fallback para openLink
+        await copyText(relativePath, 'Caminho do arquivo');
       }
+    },
+    [app, studio, copyText],
+  );
+
+  const openExternalGame = useCallback(
+    async (url: string) => {
+      if (!app) return;
       try {
         await app.openLink({ url });
-        flash(`Abrindo ${url} no navegador...`);
+        flash(`Abrindo ${url} no navegador externo...`);
       } catch {
         await copyText(url, 'URL do jogo');
       }
     },
     [app, copyText, flash],
+  );
+
+  const handleRunGame = useCallback(async () => {
+    if (!app) return;
+    if (!gameServerStatus?.running) {
+      setBuildingGame(true);
+      flash('Executando build do jogo para testes...');
+      try {
+        const started = await callTool(
+          'director_start_game_server',
+          {},
+          'Build concluído! Abrindo jogo no navegador...',
+        );
+        if (!started) return;
+        const status = started.structuredContent?.gameServer as GameServerState | undefined;
+        await openExternalGame(status?.url ?? 'http://localhost:5173');
+      } finally {
+        setBuildingGame(false);
+      }
+      return;
+    }
+    await openExternalGame(gameServerStatus.url);
+  }, [app, callTool, flash, gameServerStatus, openExternalGame]);
+
+  const openPreviewUrl = useCallback(
+    async (url: string) => {
+      if (!app) return;
+      const isLocalGameUrl = /^https?:\/\/(?:localhost|127\.0\.0\.1):5173(?:\/|$)/i.test(url);
+      if (isLocalGameUrl) {
+        await handleRunGame();
+        return;
+      }
+      await openExternalGame(url);
+    },
+    [app, handleRunGame, openExternalGame],
   );
 
   const sendToDepartment = useCallback(
@@ -416,14 +520,28 @@ export default function App() {
   const selectedDept = deptById.get(selectedDeptId) ?? studio?.orgChart.departments[0];
   const openInboxCount = studio?.inbox.filter((i) => i.status === 'open').length ?? 0;
   const pendingShowcaseCount = studio?.showcases.filter((s) => s.status === 'pending_review').length ?? 0;
-  const hasWorkingDepts = Boolean(
-    studio?.orgChart.departments.some((d) => d.status === 'working'),
+  const changesRequestedShowcaseCount = studio?.showcases.filter((s) => s.status === 'changes_requested').length ?? 0;
+  const approvedShowcaseCount = studio?.showcases.filter((s) => s.status === 'approved').length ?? 0;
+  const pendingDispatchCount = studio?.dispatchQueue?.items.filter((i) => i.status === 'pending').length ?? 0;
+  const openAgentMessagesCount = (studio?.agentMessages ?? []).filter((m) => m.status === 'open').length;
+  const opsAlertCount = pendingDispatchCount + openAgentMessagesCount;
+  const hasActiveDepts = Boolean(
+    studio?.orgChart.departments.some((d) => d.status === 'working' || d.status === 'reviewing'),
   );
 
+  // Carregamento inicial automático quando conectado
   useEffect(() => {
-    if (!app || !isConnected || !autoRefresh || !hasWorkingDepts) return;
+    if (!app || !isConnected || studio || initLoadedRef.current) return;
+    initLoadedRef.current = true;
+    void callTool('studio_get_state');
+  }, [app, isConnected, studio, callTool]);
+
+  // Auto-refresh contínuo (5s com agentes ativos, 12s em repouso), pausado durante edição de docs
+  useEffect(() => {
+    if (!app || !isConnected || !autoRefresh || editingDoc) return;
+    const intervalMs = hasActiveDepts ? 5000 : 12000;
     const timer = window.setInterval(() => {
-      if (!busy) {
+      if (!busyRef.current) {
         void app
           .callServerTool({ name: 'studio_get_state', arguments: { scope: 'full' } })
           .then((res) => applyToolResult(res))
@@ -431,9 +549,9 @@ export default function App() {
             // Ignora erro transitório no poll leve
           });
       }
-    }, 5000);
+    }, intervalMs);
     return () => window.clearInterval(timer);
-  }, [app, isConnected, autoRefresh, hasWorkingDepts, busy, applyToolResult]);
+  }, [app, isConnected, autoRefresh, hasActiveDepts, editingDoc, applyToolResult]);
 
   if (error) {
     return (
@@ -518,25 +636,58 @@ export default function App() {
     }
   };
 
+  const enqueueDirective = async (
+    departmentId: DepartmentId,
+    summary: string,
+    taskId?: string | null,
+    successMsg?: string,
+  ) => {
+    await callTool(
+      'studio_dispatch_queue',
+      {
+        action: 'enqueue',
+        kind: taskId ? 'task_ready' : 'director_directive',
+        departmentId,
+        summary,
+        taskId: taskId ?? null,
+      },
+      successMsg ?? `Enfileirado no Cronos para @${departmentId}!`,
+    );
+  };
+
   const handleMoveTask = async (task: StudioTask, nextStatus: TaskStatus) => {
+    if (nextStatus === 'done') {
+      if (task.status !== 'review') {
+        flash('Mova a tarefa para Revisão QA antes de aprovar como Concluído.');
+        return;
+      }
+      await callTool(
+        'director_approve_task',
+        { taskId: task.id },
+        `Tarefa ${task.id} aprovada e concluída!`,
+      );
+      return;
+    }
     await callTool('studio_upsert_task', {
       id: task.id,
       title: task.title,
       departmentId: task.departmentId,
-      parentAgentId: task.parentAgentId,
-      milestone: task.milestone,
       status: nextStatus,
-      priority: task.priority,
-      acceptedByDirector: task.acceptedByDirector ?? true,
-      dependsOn: task.dependsOn ?? [],
-      description: task.description,
-      acceptanceCriteria: task.acceptanceCriteria,
     });
   };
 
   const handleDispatchTask = async (task: StudioTask) => {
     const dept = deptById.get(task.departmentId);
     if (!dept) return;
+    if (!canMessage) {
+      await enqueueDirective(
+        dept.id,
+        `Executar tarefa ${task.id}: ${task.title}`,
+        task.id,
+        `Tarefa ${task.id} enfileirada no Cronos (Ollama local) para ${dept.agentName}!`,
+      );
+      return;
+    }
     await handleMoveTask(task, 'in_progress');
     await callTool('director_set_department_status', { departmentId: dept.id, status: 'working' });
 
@@ -602,7 +753,7 @@ export default function App() {
     const deps = task.dependsOn ?? [];
     return deps.every((depId) => {
       const depTask = studio.tasks.find((t) => t.id === depId);
-      return !depTask || depTask.status === 'review' || depTask.status === 'done';
+      return Boolean(depTask && depTask.status === 'done');
     });
   };
 
@@ -621,22 +772,39 @@ export default function App() {
   const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTaskTitle.trim()) return;
+    const criteriaLines = newTaskCriteria
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const effectivePolicy: TaskReviewPolicy =
+      newTaskReviewPolicy === 'technical' && criteriaLines.length > 0 && newTaskChecks.length > 0
+        ? 'technical'
+        : 'director';
+    if (newTaskReviewPolicy === 'technical' && effectivePolicy !== 'technical') {
+      flash('Aceite técnico exige ao menos 1 critério e 1 verificação marcada.');
+      return;
+    }
     await callTool(
       'studio_upsert_task',
       {
         title: newTaskTitle.trim(),
         departmentId: newTaskDept,
         parentAgentId: newTaskParent,
-        milestone: newTaskMilestone.trim() || 'Milestone 1',
+        milestone: newTaskMilestone.trim() || studio.orgChart.currentMilestone,
         priority: newTaskPriority,
         status: 'backlog',
         acceptedByDirector: true,
         description: newTaskDesc.trim(),
+        acceptanceCriteria: criteriaLines,
+        reviewPolicy: effectivePolicy,
+        ...(effectivePolicy === 'technical' ? { verificationChecks: newTaskChecks } : {}),
       },
       'Tarefa criada com Agente Pai definido!',
     );
     setNewTaskTitle('');
     setNewTaskDesc('');
+    setNewTaskCriteria('');
+    setNewTaskReviewPolicy('director');
     setShowNewTask(false);
   };
 
@@ -661,13 +829,86 @@ export default function App() {
           </div>
         </div>
         <div className="header-actions">
+          {runtimeConfig && (
+            <button
+              className={`btn btn-sm ${runtimeConfig.aiMode === 'deepseek_only' ? 'btn-success' : runtimeConfig.fallbackActive ? 'btn-warning' : ''}`}
+              disabled={busy}
+              onClick={() =>
+                void callTool(
+                  'director_set_ai_mode',
+                  { aiMode: runtimeConfig.aiMode === 'deepseek_only' ? 'auto' : 'deepseek_only' },
+                  runtimeConfig.aiMode === 'deepseek_only'
+                    ? 'Motor IA alterado para Auto (Nuvem → failover local).'
+                    : `Modo 100% local ativado (${runtimeConfig.deepseekModel}).`,
+                )
+              }
+              title={`Clique para alternar entre Auto e Local (${runtimeConfig.deepseekModel})${runtimeConfig.fallbackReason ? ` · Último failover: ${runtimeConfig.fallbackReason}` : ''}`}
+            >
+              {runtimeConfig.aiMode === 'deepseek_only'
+                ? `🖥️ Local (${runtimeConfig.deepseekModel})`
+                : runtimeConfig.fallbackActive
+                  ? `🔄 Failover ${runtimeConfig.deepseekModel}`
+                  : '⚡ Auto (Nuvem→Local)'}
+            </button>
+          )}
+
+          {gameServerStatus?.running ? (
+            <div className="row" style={{ gap: 4 }}>
+              <button
+                className="btn btn-sm btn-success"
+                disabled={busy}
+                onClick={() => void openExternalGame(gameServerStatus.url)}
+                title={`Abrir ${gameServerStatus.url} no navegador externo`}
+              >
+                <ExternalLink size={12} /> Abrir Jogo
+              </button>
+              {gameServerStatus.managed && (
+                <button
+                  className="btn btn-sm btn-danger"
+                  disabled={busy}
+                  onClick={() =>
+                    void callTool('director_stop_game_server', {}, 'Servidor do jogo encerrado.')
+                  }
+                  title="Parar servidor local do jogo"
+                >
+                  <Square size={11} />
+                </button>
+              )}
+            </div>
+          ) : (
+            <button
+              className="btn btn-sm btn-primary"
+              disabled={busy}
+              onClick={() => void handleRunGame()}
+              title="Executar build do jogo e abrir http://localhost:5173 no navegador externo (fecha automaticamente ao fechar a aba)"
+            >
+              <Play size={12} /> {buildingGame ? 'Buildando...' : 'Rodar Jogo'}
+            </button>
+          )}
+
+          <button
+            className={`btn btn-sm ${studio.dispatchQueue?.paused ? 'btn-warning' : ''}`}
+            disabled={busy}
+            onClick={() =>
+              void callTool(
+                'studio_dispatch_queue',
+                { action: studio.dispatchQueue?.paused ? 'resume' : 'pause' },
+                studio.dispatchQueue?.paused ? 'Cronos retomado!' : 'Cronos pausado!',
+              )
+            }
+            title="Pausar ou retomar despacho autônomo do Cronos"
+          >
+            {studio.dispatchQueue?.paused ? <Play size={12} /> : <Pause size={12} />}
+            {studio.dispatchQueue?.paused ? 'Retomar' : 'Pausar'}
+          </button>
+
           <label className="row" style={{ fontSize: 11.5, color: 'var(--text-2)' }}>
             <input
               type="checkbox"
               checked={autoRefresh}
               onChange={(e) => setAutoRefresh(e.target.checked)}
             />
-            Ao vivo (5s)
+            Ao vivo
           </label>
           <button
             className="btn btn-sm"
@@ -715,6 +956,15 @@ export default function App() {
           <Sparkles size={14} /> Showcases
           <span className={`badge ${pendingShowcaseCount > 0 ? 'alert' : ''}`}>
             {pendingShowcaseCount}
+          </span>
+        </button>
+        <button
+          className={`tab-btn ${activeTab === 'ops' ? 'active' : ''}`}
+          onClick={() => setActiveTab('ops')}
+        >
+          <Activity size={14} /> Fila & Mensagens
+          <span className={`badge ${opsAlertCount > 0 ? 'alert' : ''}`}>
+            {opsAlertCount}
           </span>
         </button>
       </nav>
@@ -765,6 +1015,11 @@ export default function App() {
                       <div style={{ fontSize: 10.5, color: 'var(--text-3)', marginTop: 3 }}>
                         @{dept.id} · {taskCount} tarefa(s)
                         {dept.defaultModelTier ? ` · ${MODEL_TIER_LABELS[dept.defaultModelTier] ?? dept.defaultModelTier}` : ''}
+                        {runtimeConfig?.activeSprintRoster?.length
+                          ? runtimeConfig.activeSprintRoster.includes(dept.id)
+                            ? ' · 🎯 Sprint'
+                            : ' · Standby'
+                          : ''}
                         {live && live.transcriptSteps > 0 ? ` · ${live.transcriptSteps}p` : ''}
                       </div>
                       {proofLabel && (
@@ -952,38 +1207,54 @@ export default function App() {
                   </div>
                   <textarea
                     className="textarea"
-                    placeholder={`Ex.: "${selectedDept.agentName}, revise o plano da Milestone 1 na sua área e me diga se há alguma dúvida antes de começarmos..."`}
+                    placeholder={`Ex.: "${selectedDept.agentName}, revise o plano de ${studio.orgChart.currentMilestone} na sua área e me diga se há alguma dúvida antes de começarmos..."`}
                     value={directiveText}
                     onChange={(e) => setDirectiveText(e.target.value)}
                   />
-                  {canMessage ? (
-                    <div className="row">
-                      <button
-                        className="btn btn-primary"
-                        disabled={!directiveText.trim() || busy}
-                        onClick={async () => {
-                          await sendToDepartment(selectedDept, directiveText, 'new');
-                          setDirectiveText('');
-                        }}
-                      >
-                        <MessageSquarePlus size={13} /> Disparar em paralelo (nova conversa)
-                      </button>
-                      <button
-                        className="btn"
-                        disabled={!directiveText.trim() || busy}
-                        onClick={async () => {
-                          await sendToDepartment(selectedDept, directiveText, 'current');
-                          setDirectiveText('');
-                        }}
-                      >
-                        <Send size={13} /> Enviar nesta conversa
-                      </button>
-                    </div>
-                  ) : (
+                  <div className="row">
+                    {canMessage && (
+                      <>
+                        <button
+                          className="btn btn-primary"
+                          disabled={!directiveText.trim() || busy}
+                          onClick={async () => {
+                            await sendToDepartment(selectedDept, directiveText, 'new');
+                            setDirectiveText('');
+                          }}
+                        >
+                          <MessageSquarePlus size={13} /> Disparar em paralelo (nova conversa)
+                        </button>
+                        <button
+                          className="btn"
+                          disabled={!directiveText.trim() || busy}
+                          onClick={async () => {
+                            await sendToDepartment(selectedDept, directiveText, 'current');
+                            setDirectiveText('');
+                          }}
+                        >
+                          <Send size={13} /> Enviar nesta conversa
+                        </button>
+                      </>
+                    )}
+                    <button
+                      className={`btn ${canMessage ? '' : 'btn-primary'}`}
+                      disabled={!directiveText.trim() || busy}
+                      onClick={async () => {
+                        await enqueueDirective(
+                          selectedDept.id,
+                          directiveText.trim(),
+                          null,
+                          `Diretiva enfileirada no Cronos (Ollama local) para ${selectedDept.agentName}!`,
+                        );
+                        setDirectiveText('');
+                      }}
+                    >
+                      <Activity size={13} /> Enfileirar no Cronos (Local)
+                    </button>
+                  </div>
+                  {!canMessage && (
                     <div className="hint-banner">
-                      Você está na visão global da barra lateral. Para conversar ao vivo com{' '}
-                      <strong>{selectedDept.agentName}</strong>, abra o <strong>FepoRag Studio</strong>{' '}
-                      no painel lateral (<code>+</code>) dentro de uma conversa do projeto.
+                      Visão global: o envio vai direto para a fila do <strong>Cronos</strong> (execução local via Ollama). Para chat ao vivo paralelo, abra o painel dentro de uma conversa.
                     </div>
                   )}
                 </div>
@@ -1353,29 +1624,31 @@ export default function App() {
                   🧠 Revisão Jev Sprint
                 </button>
                 {canMessage && (
-                  <>
-                    <label className="row" style={{ fontSize: 11.5, color: 'var(--text-2)' }}>
-                      <input
-                        type="checkbox"
-                        checked={parallelDispatch}
-                        onChange={(e) => setParallelDispatch(e.target.checked)}
-                      />
-                      ⚡ Paralelo
-                    </label>
-                    <button
-                      className="btn btn-sm"
-                      disabled={
-                        busy ||
-                        filteredTasks.filter((t) => t.status === 'backlog' && isTaskReady(t))
-                          .length === 0
-                      }
-                      onClick={handleDispatchAllBacklogParallel}
-                      title="Dispara em paralelo apenas tarefas desbloqueadas do Backlog, sem interromper executores ativos"
-                    >
-                      <Play size={12} /> Rodar Prontas em Paralelo
-                    </button>
-                  </>
+                  <label className="row" style={{ fontSize: 11.5, color: 'var(--text-2)' }}>
+                    <input
+                      type="checkbox"
+                      checked={parallelDispatch}
+                      onChange={(e) => setParallelDispatch(e.target.checked)}
+                    />
+                    ⚡ Paralelo
+                  </label>
                 )}
+                <button
+                  className="btn btn-sm"
+                  disabled={
+                    busy ||
+                    filteredTasks.filter((t) => t.status === 'backlog' && isTaskReady(t))
+                      .length === 0
+                  }
+                  onClick={handleDispatchAllBacklogParallel}
+                  title={
+                    canMessage
+                      ? 'Dispara em paralelo apenas tarefas desbloqueadas do Backlog, sem interromper executores ativos'
+                      : 'Enfileira no Cronos todas as tarefas desbloqueadas do Backlog'
+                  }
+                >
+                  <Play size={12} /> {canMessage ? 'Rodar Prontas em Paralelo' : 'Enfileirar Prontas'}
+                </button>
                 <button className="btn btn-primary btn-sm" onClick={() => setShowNewTask((v) => !v)}>
                   <Plus size={13} /> Nova Tarefa
                 </button>
@@ -1411,36 +1684,43 @@ export default function App() {
                     <div style={{ fontSize: 11.5, fontWeight: 700 }}>
                       Candidatas à promoção permanente em <code>IDENTITY.md</code>:
                     </div>
-                    {sprintReview.identityCandidates.map((cand, idx) => (
-                      <div key={`${cand.departmentId}-${idx}`} className="row-between proposal-box">
-                        <div>
-                          <strong>
-                            {cand.agentName} (@{cand.departmentId})
-                          </strong>{' '}
-                          ({Math.round(cand.confidence * 100)}%): {cand.suggestedRule}
+                    {sprintReview.identityCandidates.map((cand, idx) => {
+                      const key = `${cand.departmentId}::${cand.suggestedRule.trim().toLowerCase()}`;
+                      const alreadySent = sentIdentityKeys.includes(key);
+                      return (
+                        <div key={`${cand.departmentId}-${idx}`} className="row-between proposal-box">
+                          <div>
+                            <strong>
+                              {cand.agentName} (@{cand.departmentId})
+                            </strong>{' '}
+                            ({Math.round(cand.confidence * 100)}%): {cand.suggestedRule}
+                          </div>
+                          <button
+                            type="button"
+                            className={`btn btn-sm ${alreadySent ? 'btn-success' : 'btn-primary'}`}
+                            disabled={busy || alreadySent}
+                            onClick={async () => {
+                              const ok = await callTool(
+                                'studio_post_inbox',
+                                {
+                                  type: 'self-improvement',
+                                  departmentId: cand.departmentId,
+                                  title: `Promoção Jev para IDENTITY.md (${cand.agentName})`,
+                                  summary: `A Revisão Jev da Sprint selecionou esta lição recorrente de RETROSPECTIVES.md de ${cand.agentName} para virar regra permanente.`,
+                                  proposedIdentityRule: cand.suggestedRule,
+                                },
+                                `Proposta de melhoria de ${cand.agentName} enviada à Inbox do Diretor!`,
+                              );
+                              if (ok) {
+                                setSentIdentityKeys((prev) => (prev.includes(key) ? prev : [...prev, key]));
+                              }
+                            }}
+                          >
+                            {alreadySent ? 'Enviado ✓' : 'Enviar p/ Inbox'}
+                          </button>
                         </div>
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-primary"
-                          disabled={busy}
-                          onClick={() =>
-                            void callTool(
-                              'studio_post_inbox',
-                              {
-                                type: 'self-improvement',
-                                departmentId: cand.departmentId,
-                                title: `Promoção Jev para IDENTITY.md (${cand.agentName})`,
-                                summary: `A Revisão Jev da Sprint selecionou esta lição recorrente de RETROSPECTIVES.md de ${cand.agentName} para virar regra permanente.`,
-                                proposedIdentityRule: cand.suggestedRule,
-                              },
-                              `Proposta de melhoria de ${cand.agentName} enviada à Inbox do Diretor!`,
-                            )
-                          }
-                        >
-                          Enviar p/ Inbox
-                        </button>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -1508,6 +1788,44 @@ export default function App() {
                   placeholder="Descrição e contexto da tarefa..."
                   value={newTaskDesc}
                   onChange={(e) => setNewTaskDesc(e.target.value)}
+                />
+                <div className="row" style={{ gap: 10 }}>
+                  <select
+                    className="select"
+                    style={{ width: 200 }}
+                    value={newTaskReviewPolicy}
+                    onChange={(e) => setNewTaskReviewPolicy(e.target.value as TaskReviewPolicy)}
+                  >
+                    <option value="director">Aceite: Diretor</option>
+                    <option value="technical">Aceite: Técnico (auto)</option>
+                  </select>
+                  {newTaskReviewPolicy === 'technical' && (
+                    <div className="row" style={{ gap: 8, fontSize: 11.5 }}>
+                      {ALL_CHECKS.map((chk) => (
+                        <label key={chk} className="row" style={{ gap: 4 }}>
+                          <input
+                            type="checkbox"
+                            checked={newTaskChecks.includes(chk)}
+                            onChange={(e) =>
+                              setNewTaskChecks((prev) =>
+                                e.target.checked
+                                  ? [...prev, chk]
+                                  : prev.filter((item) => item !== chk),
+                              )
+                            }
+                          />
+                          <code>{chk}</code>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <textarea
+                  className="textarea"
+                  style={{ minHeight: 54 }}
+                  placeholder="Critérios de aceitação (opcional, 1 por linha — obrigatório para Aceite Técnico)..."
+                  value={newTaskCriteria}
+                  onChange={(e) => setNewTaskCriteria(e.target.value)}
                 />
                 <div className="row">
                   <button className="btn btn-primary" type="submit" disabled={busy}>
@@ -1587,6 +1905,42 @@ export default function App() {
                               )}
                             </div>
                             {task.description && <p className="task-desc">{task.description}</p>}
+                            {(task.architectSpec || task.deliveries?.length || task.autonomousFailure) && (
+                              <div className="chip-list" style={{ gap: 4 }}>
+                                {task.architectSpec && (
+                                  <span className="chip" title={`Spec por ${task.architectSpec.authoredBy}`}>
+                                    📐 Spec
+                                  </span>
+                                )}
+                                {task.deliveries?.at(-1)?.execution?.model && (
+                                  <span className="chip">
+                                    🤖 {task.deliveries.at(-1)!.execution!.model}
+                                  </span>
+                                )}
+                                {task.deliveries?.at(-1)?.review && (
+                                  <span
+                                    className={`status-pill ${
+                                      task.deliveries.at(-1)!.review!.outcome === 'approved'
+                                        ? 'working'
+                                        : 'waiting_director'
+                                    }`}
+                                    title={task.deliveries.at(-1)!.review!.reason}
+                                  >
+                                    {task.deliveries.at(-1)!.review!.outcome === 'approved'
+                                      ? '✅ QA OK'
+                                      : task.deliveries.at(-1)!.review!.outcome === 'changes_requested'
+                                        ? '🔄 Ajustes'
+                                        : '👤 Decisão'}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                            {task.autonomousFailure && (
+                              <div className="task-error-banner" title={task.autonomousFailure}>
+                                ⚠️ {task.autonomousFailure.slice(0, 140)}
+                                {task.autonomousFailure.length > 140 ? '…' : ''}
+                              </div>
+                            )}
                             <div className="row-between" style={{ marginTop: 2 }}>
                               <select
                                 className="select"
@@ -1597,24 +1951,34 @@ export default function App() {
                                 }
                               >
                                 {KANBAN_COLUMNS.map((c) => (
-                                  <option key={c.key} value={c.key}>
+                                  <option
+                                    key={c.key}
+                                    value={c.key}
+                                    disabled={
+                                      c.key === 'done' &&
+                                      task.status !== 'review' &&
+                                      task.status !== 'done'
+                                    }
+                                  >
                                     {c.label}
                                   </option>
                                 ))}
                               </select>
                               <div className="row" style={{ gap: 4 }}>
-                                {canMessage && task.status === 'backlog' && (
+                                {task.status === 'backlog' && (
                                   <button
                                     className="btn btn-sm btn-primary"
                                     disabled={busy || !ready}
                                     onClick={() => handleDispatchTask(task)}
                                     title={
-                                      ready
-                                        ? `Iniciar em chat isolado para ${dept?.agentName}`
-                                        : `Aguardando: ${(task.dependsOn ?? []).join(', ')}`
+                                      !ready
+                                        ? `Aguardando: ${(task.dependsOn ?? []).join(', ')}`
+                                        : canMessage
+                                          ? `Iniciar em chat isolado para ${dept?.agentName}`
+                                          : `Enfileirar no Cronos (Ollama local) para ${dept?.agentName}`
                                     }
                                   >
-                                    <Play size={11} /> Iniciar
+                                    <Play size={11} /> {canMessage ? 'Iniciar' : 'Enfileirar'}
                                   </button>
                                 )}
                                 {task.status === 'in_progress' &&
@@ -1666,35 +2030,46 @@ export default function App() {
                                     <button
                                       className="btn btn-sm btn-success"
                                       disabled={busy}
-                                      onClick={() => handleMoveTask(task, 'done')}
+                                      onClick={() =>
+                                        void callTool(
+                                          'director_approve_task',
+                                          { taskId: task.id },
+                                          `Tarefa ${task.id} aprovada e concluída!`,
+                                        )
+                                      }
                                       title="Aprovar e concluir tarefa"
                                     >
                                       <Check size={11} /> Aprovar
                                     </button>
-                                    {canMessage && (
-                                      <button
-                                        className="btn btn-sm"
-                                        disabled={busy}
-                                        onClick={() => {
-                                          const auditorId: DepartmentId =
-                                            task.departmentId === 'ui-designer' ||
-                                            task.departmentId === 'art-tech'
-                                              ? 'ux-reviewer'
-                                              : 'repo-auditor';
-                                          const auditor = deptById.get(auditorId);
-                                          if (!auditor) return;
-                                          void sendToDepartment(
-                                            auditor,
-                                            `Audite a entrega da tarefa ${task.id} ("${task.title}", feita por @${task.departmentId}). Verifique artefatos sem uso, aderência às decisões do Prospecto e qualidade. Se estiver 100%, mova ${task.id} para "done"; se encontrar problema, devolva ao Agente Pai ou poste na Inbox do Diretor.`,
-                                            'new',
+                                    <button
+                                      className="btn btn-sm"
+                                      disabled={busy}
+                                      onClick={() => {
+                                        const auditorId: DepartmentId =
+                                          task.departmentId === 'ui-designer' ||
+                                          task.departmentId === 'art-tech' ||
+                                          task.departmentId === 'pixel-artist' ||
+                                          task.departmentId === 'item-designer'
+                                            ? 'ux-reviewer'
+                                            : 'qa-engineer';
+                                        const auditor = deptById.get(auditorId);
+                                        if (!auditor) return;
+                                        const auditPrompt = `Audite a entrega da tarefa ${task.id} ("${task.title}", feita por @${task.departmentId}). Verifique artefatos sem uso, aderência às decisões do Prospecto e qualidade. Se estiver 100%, aprove; se encontrar problema, devolva ao Agente Pai ou poste na Inbox do Diretor.`;
+                                        if (canMessage) {
+                                          void sendToDepartment(auditor, auditPrompt, 'new', task.id);
+                                        } else {
+                                          void enqueueDirective(
+                                            auditor.id,
+                                            auditPrompt,
                                             task.id,
+                                            `Auditoria de ${task.id} enfileirada para ${auditor.agentName}!`,
                                           );
-                                        }}
-                                        title="Enviar para auditoria autônoma (Aegis / Iris)"
-                                      >
-                                        🔍 Auditar
-                                      </button>
-                                    )}
+                                        }
+                                      }}
+                                      title="Enviar para revisão independente (Nora / Iris)"
+                                    >
+                                      🔍 Auditar
+                                    </button>
                                   </>
                                 )}
                                 <button
@@ -1741,25 +2116,30 @@ export default function App() {
                   Todos ({studio.showcases.length})
                 </button>
                 <button
-                  className={`subtab ${showcaseFilter === 'pending' ? 'active' : ''}`}
-                  onClick={() => setShowcaseFilter('pending')}
+                  className={`subtab ${showcaseFilter === 'pending_review' ? 'active' : ''}`}
+                  onClick={() => setShowcaseFilter('pending_review')}
                 >
-                  Pendentes ({pendingShowcaseCount})
+                  Aguardando ({pendingShowcaseCount})
+                </button>
+                <button
+                  className={`subtab ${showcaseFilter === 'changes_requested' ? 'active' : ''}`}
+                  onClick={() => setShowcaseFilter('changes_requested')}
+                >
+                  Com Ajustes ({changesRequestedShowcaseCount})
                 </button>
                 <button
                   className={`subtab ${showcaseFilter === 'approved' ? 'active' : ''}`}
                   onClick={() => setShowcaseFilter('approved')}
                 >
-                  Aprovados ({studio.showcases.filter((s) => s.status === 'approved').length})
+                  Aprovados ({approvedShowcaseCount})
                 </button>
               </div>
             </div>
 
             {(() => {
               const visibleShowcases = studio.showcases.filter((s) => {
-                if (showcaseFilter === 'pending') return s.status !== 'approved';
-                if (showcaseFilter === 'approved') return s.status === 'approved';
-                return true;
+                if (showcaseFilter === 'all') return true;
+                return s.status === showcaseFilter;
               });
               if (visibleShowcases.length === 0) {
                 return <div className="empty-state">Nenhum Showcase neste filtro.</div>;
@@ -1887,6 +2267,173 @@ export default function App() {
             })()}
           </div>
         )}
+        {activeTab === 'ops' && (
+          <div className="ops-grid">
+            <div className="panel card-stack">
+              <div className="row-between">
+                <div>
+                  <strong style={{ fontSize: 14 }}>Fila de Despacho (Cronos)</strong>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-2)' }}>
+                    Status:{' '}
+                    <strong>{studio.dispatchQueue?.paused ? '⏸️ PAUSADA' : '▶️ ATIVA'}</strong>
+                    {studio.dispatchQueue?.lastCycle && (
+                      <>
+                        {' '}
+                        · Último ciclo: {new Date(studio.dispatchQueue.lastCycle.ranAt).toLocaleTimeString('pt-BR')} (
+                        {studio.dispatchQueue.lastCycle.actions} ação(ões),{' '}
+                        {studio.dispatchQueue.lastCycle.reviewedTasks.length} revisão(ões))
+                      </>
+                    )}
+                  </div>
+                </div>
+                <button
+                  className={`btn btn-sm ${studio.dispatchQueue?.paused ? 'btn-success' : 'btn-warning'}`}
+                  disabled={busy}
+                  onClick={() =>
+                    void callTool(
+                      'studio_dispatch_queue',
+                      { action: studio.dispatchQueue?.paused ? 'resume' : 'pause' },
+                      studio.dispatchQueue?.paused ? 'Cronos retomado!' : 'Cronos pausado!',
+                    )
+                  }
+                >
+                  {studio.dispatchQueue?.paused ? <Play size={12} /> : <Pause size={12} />}
+                  {studio.dispatchQueue?.paused ? 'Retomar Fila' : 'Pausar Fila'}
+                </button>
+              </div>
+
+              {(studio.dispatchQueue?.items ?? []).length === 0 ? (
+                <div className="empty-state">Nenhum item na fila de despacho ainda.</div>
+              ) : (
+                <div className="card-stack" style={{ gap: 8 }}>
+                  {(studio.dispatchQueue?.items ?? []).slice(0, 30).map((item) => {
+                    const dept = deptById.get(item.departmentId);
+                    return (
+                      <div key={item.id} className="ops-item">
+                        <div className="row-between">
+                          <div className="row" style={{ gap: 6 }}>
+                            <span
+                              className={`status-pill ${
+                                item.status === 'pending'
+                                  ? 'waiting_director'
+                                  : item.status === 'dispatched'
+                                    ? 'working'
+                                    : item.status === 'failed'
+                                      ? 'failed'
+                                      : ''
+                              }`}
+                            >
+                              {item.status}
+                            </span>
+                            <span className="chip">
+                              {dept?.emoji} {dept?.agentName ?? item.departmentId}
+                            </span>
+                            <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
+                              {item.id} · {item.kind}
+                              {item.taskId ? ` · ${item.taskId}` : ''}
+                            </span>
+                          </div>
+                        </div>
+                        <div style={{ fontSize: 12, marginTop: 4 }}>{item.summary}</div>
+                        {item.note && (
+                          <div style={{ fontSize: 11, color: 'var(--text-2)', marginTop: 4 }}>
+                            {item.note}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="panel card-stack">
+              <div>
+                <strong style={{ fontSize: 14 }}>
+                  Mensagens Inter-Agentes ({openAgentMessagesCount} aberta(s))
+                </strong>
+                <div style={{ fontSize: 11.5, color: 'var(--text-2)' }}>
+                  Comunicação interna em <code>studio/board/agent-messages.json</code>.
+                </div>
+              </div>
+
+              {(studio.agentMessages ?? []).length === 0 ? (
+                <div className="empty-state">Nenhuma mensagem interna registrada.</div>
+              ) : (
+                <div className="card-stack" style={{ gap: 8 }}>
+                  {(studio.agentMessages ?? []).slice(0, 30).map((msg: AgentMessage) => {
+                    const fromDept = deptById.get(msg.from);
+                    const toDept = deptById.get(msg.to);
+                    return (
+                      <div
+                        key={msg.id}
+                        className="ops-item"
+                        style={msg.status === 'resolved' ? { opacity: 0.72 } : undefined}
+                      >
+                        <div className="row-between">
+                          <div className="row" style={{ gap: 6 }}>
+                            <span className={`status-pill ${msg.status === 'open' ? 'waiting_director' : 'working'}`}>
+                              {msg.status === 'open' ? 'aberta' : 'resolvida'}
+                            </span>
+                            <span className="chip">
+                              {fromDept?.emoji} {fromDept?.agentName ?? msg.from} → {toDept?.emoji}{' '}
+                              {toDept?.agentName ?? msg.to}
+                            </span>
+                            <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
+                              {msg.id} · {msg.kind}
+                            </span>
+                          </div>
+                        </div>
+                        <div style={{ fontWeight: 700, fontSize: 12.5, marginTop: 4 }}>
+                          {msg.title}
+                        </div>
+                        <div style={{ fontSize: 11.5, color: 'var(--text-2)', marginTop: 2 }}>
+                          {msg.body}
+                        </div>
+                        {msg.status === 'open' ? (
+                          <div className="row" style={{ marginTop: 8 }}>
+                            <input
+                              className="input"
+                              style={{ flex: 1, minWidth: 160, padding: '5px 8px', fontSize: 11.5 }}
+                              placeholder="Resposta curta (opcional)..."
+                              value={opsMsgDrafts[msg.id] ?? ''}
+                              onChange={(e) =>
+                                setOpsMsgDrafts((prev) => ({ ...prev, [msg.id]: e.target.value }))
+                              }
+                            />
+                            <button
+                              className="btn btn-sm btn-success"
+                              disabled={busy}
+                              onClick={async () => {
+                                await callTool(
+                                  'studio_resolve_message',
+                                  {
+                                    id: msg.id,
+                                    reply: (opsMsgDrafts[msg.id] ?? '').trim() || 'Resolvido pelo Diretor.',
+                                  },
+                                  `Mensagem ${msg.id} resolvida!`,
+                                );
+                                setOpsMsgDrafts((prev) => ({ ...prev, [msg.id]: '' }));
+                              }}
+                            >
+                              <Check size={12} /> Resolver
+                            </button>
+                          </div>
+                        ) : (
+                          msg.reply && (
+                            <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 4 }}>
+                              Resposta: {msg.reply}
+                            </div>
+                          )
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </main>
 
       {fileModal && (
@@ -1904,7 +2451,7 @@ export default function App() {
                 <button
                   type="button"
                   className="btn btn-sm"
-                  onClick={() => void openWorkspaceFile(fileModal.relativePath)}
+                  onClick={() => void openWorkspaceFileInEditorOnly(fileModal.relativePath)}
                 >
                   <ExternalLink size={12} /> Abrir no Editor
                 </button>

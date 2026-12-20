@@ -8,9 +8,20 @@ import type {
   SpellDef,
   StatKey,
   StatsBlock,
+  StatusEffectId,
 } from '@feporag/shared';
 import type { EquippedSlotInternal } from './types.js';
 import { clamp } from './math.js';
+
+export const HOSTILE_STATUSES: ReadonlySet<StatusEffectId> = new Set([
+  'soaked_chilled',
+  'burning',
+  'shocked',
+  'cursed',
+  'taunted',
+  'slowed',
+  'stunned',
+]);
 
 export const STAT_KEYS: readonly StatKey[] = ['int', 'vig', 'des', 'sab', 'sor'];
 export const EQUIP_SLOTS: readonly EquipSlot[] = [
@@ -245,4 +256,32 @@ export function computeElementMultiplier(
 export function applyDefenseMitigation(rawDamage: number, magicDefense: number): number {
   const mitigation = 100 / (100 + Math.max(0, magicDefense));
   return Math.max(1, Math.round(rawDamage * mitigation));
+}
+
+export function computeDotPotency(rawPower: number): number {
+  return Math.max(4, Math.round(rawPower * 0.2));
+}
+
+/**
+ * Classifies whether a spell inflicts hostile effects/damage (including Shadow life-drain),
+ * distinguishing pure healing/sanctuary/shield support spells even when basePower > 0.
+ */
+export function isHostileSpell(spell: SpellDef): boolean {
+  if (spell.elementalCombo !== undefined) return true;
+  if (spell.appliesStatus !== undefined && HOSTILE_STATUSES.has(spell.appliesStatus.id)) {
+    return true;
+  }
+  if (spell.element === 'shadow' && (spell.basePower > 0 || spell.scalingRatio > 0)) {
+    return true;
+  }
+  return spell.shieldRatio === 0 && spell.healRatio === 0 && (spell.basePower > 0 || spell.scalingRatio > 0);
+}
+
+export function isFriendlySupportSpell(spell: SpellDef): boolean {
+  if (isHostileSpell(spell)) return false;
+  return (
+    spell.healRatio > 0 ||
+    spell.shieldRatio > 0 ||
+    (spell.appliesStatus !== undefined && !HOSTILE_STATUSES.has(spell.appliesStatus.id))
+  );
 }

@@ -1,0 +1,78 @@
+{
+  "version": "1.0.0",
+  "world": {
+    "region": "Vale de Cinza-Ouro",
+    "hub": "Colégio de Véspera",
+    "powerSource": "Nó de Éter",
+    "centralThreat": "O Véu Partido",
+    "tone": "Maravilha com sombra crescente — acolhedor e solar no início, evoluindo para mistério e horror arcano nos anéis externos."
+  },
+  "canonicalHouseIds": [
+    "brasa-viva",
+    "coruja-cinza",
+    "raiz-funda",
+    "veu-de-obsidiana"
+  ],
+  "rings": [
+    {
+      "ring": 0,
+      "name": "O Hub Vivo",
+      "mood": "solar-acolhedor",
+      "canonicalPlaces": [
+        "Colégio de Véspera",
+        "Pátio das Lanternas",
+        "Grande Refeitório",
+        "Biblioteca Viva",
+        "Vila do Caldeirão"
+      ]
+    },
+    {
+      "ring": 1,
+      "name": "Maravilha e Descoberta",
+      "mood": "solar",
+      "canonicalPlaces": [
+        "Prados de Dente-de-Leão",
+        "Bosque das Lanternas",
+        "Margens do Lago Espelhado"
+      ]
+    },
+    {
+      "ring": 2,
+      "name": "Aventura e Mistério",
+      "mood": "crepuscular",
+      "canonicalPlaces": [
+        "Floresta Sussurrante",
+        "Ruínas do Relógio Quebrado",
+        "Pântano das Mandrágoras",
+        "Mina de Quartzo Arcano",
+        "Bosque das Ruínas"
+      ]
+    },
+    {
+      "ring": 3,
+      "name": "A Sombra Crescente",
+      "mood": "sombrio",
+      "canonicalPlaces": [
+        "Alas Seladas",
+        "Catacumbas do Primeiro Reitor",
+        "Catedral Afundada",
+        "Fenda do Véu Partido"
+      ]
+    }
+  ],
+  "forbiddenTerms": [
+    "hogwarts",
+    "harry potter",
+    "voldemort",
+    "dumbledore",
+    "gryffindor",
+    "slytherin",
+    "hufflepuff",
+    "ravenclaw",
+    "prontera",
+    "midgard",
+    "poring",
+    "cyberpunk",
+    "laser gun"
+  ]
+}

@@ -113,6 +113,36 @@ function createTestContent(): ContentBundle {
           recommendedFocus: 'Grimório de Vínculos',
           startingSpells: ['convocar-lume', 'comando-investida'],
         },
+        {
+          id: 'ocultista',
+          name: 'Ocultista',
+          masteryName: 'Teurgo das Sombras',
+          role: 'dps_curse',
+          enabledInSlice1: true,
+          description: 'Maldições contínuas de Sombra, dreno e Detonação Arcana.',
+          baseStats: { int: 10, vig: 5, des: 6, sab: 6, sor: 6 },
+          baseHp: 125,
+          baseMana: 115,
+          hpPerLevel: 13,
+          manaPerLevel: 12,
+          recommendedFocus: 'Grimório Sombrio',
+          startingSpells: ['praga-sombria', 'sifao-essencia', 'nevoa-maldicao', 'detonacao-sombria'],
+        },
+        {
+          id: 'taumaturgo',
+          name: 'Taumaturgo',
+          masteryName: 'Grão-Taumaturgo',
+          role: 'support',
+          enabledInSlice1: true,
+          description: 'Curas diretas, Santuário no chão e purificação de maldições.',
+          baseStats: { int: 5, vig: 6, des: 6, sab: 11, sor: 4 },
+          baseHp: 135,
+          baseMana: 135,
+          hpPerLevel: 15,
+          manaPerLevel: 15,
+          recommendedFocus: 'Cajado Luminoso',
+          startingSpells: ['luz-curativa', 'bencao-restauradora', 'santuario-luz', 'julgamento-luz'],
+        },
       ],
     },
     spells: {
@@ -312,6 +342,173 @@ function createTestContent(): ContentBundle {
           reflectPercent: 0,
           healRatio: 1.5,
           vfxColor: '#86efac',
+        },
+        {
+          id: 'bencao-restauradora',
+          name: 'Bênção Restauradora',
+          classId: 'taumaturgo',
+          element: 'light',
+          targetMode: 'single_target',
+          description: 'Cura direta de Luz escalada com basePower e SAB.',
+          manaCost: 12,
+          castTimeMs: 0,
+          cooldownMs: 1200,
+          range: 8,
+          radius: 0,
+          durationMs: 0,
+          tickIntervalMs: 0,
+          basePower: 25,
+          scalingStat: 'sab',
+          scalingRatio: 2.5,
+          shieldRatio: 0,
+          reflectPercent: 0,
+          healRatio: 1.0,
+          vfxColor: '#bbf7d0',
+        },
+        {
+          id: 'santuario-luz',
+          name: 'Santuário de Luz',
+          classId: 'taumaturgo',
+          element: 'light',
+          targetMode: 'ground_aoe',
+          description: 'Consagra área curativa que restaura vitalidade e purifica maldições.',
+          manaCost: 22,
+          castTimeMs: 0,
+          cooldownMs: 6000,
+          range: 8,
+          radius: 3.5,
+          durationMs: 4000,
+          tickIntervalMs: 1000,
+          basePower: 20,
+          scalingStat: 'sab',
+          scalingRatio: 2.0,
+          shieldRatio: 0,
+          reflectPercent: 0,
+          healRatio: 0.9,
+          appliesStatus: { id: 'sanctuary', durationMs: 4000, chance: 1.0 },
+          vfxColor: '#34d399',
+        },
+        {
+          id: 'julgamento-luz',
+          name: 'Julgamento de Luz',
+          classId: 'taumaturgo',
+          element: 'light',
+          targetMode: 'single_target',
+          description: 'Feitiço ofensivo de Luz que detona alvos amaldiçoados.',
+          manaCost: 14,
+          castTimeMs: 0,
+          cooldownMs: 1200,
+          range: 10,
+          radius: 0,
+          durationMs: 0,
+          tickIntervalMs: 0,
+          basePower: 24,
+          scalingStat: 'sab',
+          scalingRatio: 2.2,
+          shieldRatio: 0,
+          reflectPercent: 0,
+          healRatio: 0,
+          elementalCombo: {
+            requiresStatus: 'cursed',
+            comboName: 'Detonação Arcana',
+            bonusDamageMultiplier: 1.5,
+          },
+          vfxColor: '#fde047',
+        },
+        {
+          id: 'praga-sombria',
+          name: 'Praga Sombria',
+          classId: 'ocultista',
+          element: 'shadow',
+          targetMode: 'single_target',
+          description: 'Amaldiçoa o alvo causando dano contínuo de Sombra.',
+          manaCost: 10,
+          castTimeMs: 0,
+          cooldownMs: 1200,
+          range: 10,
+          radius: 0,
+          durationMs: 0,
+          tickIntervalMs: 0,
+          basePower: 16,
+          scalingStat: 'int',
+          scalingRatio: 2.0,
+          shieldRatio: 0,
+          reflectPercent: 0,
+          healRatio: 0,
+          appliesStatus: { id: 'cursed', durationMs: 4000, chance: 1.0 },
+          vfxColor: '#9333ea',
+        },
+        {
+          id: 'sifao-essencia',
+          name: 'Sifão de Essência',
+          classId: 'ocultista',
+          element: 'shadow',
+          targetMode: 'single_target',
+          description: 'Causa dano de Sombra e drena parte do dano como HP.',
+          manaCost: 14,
+          castTimeMs: 0,
+          cooldownMs: 1500,
+          range: 10,
+          radius: 0,
+          durationMs: 0,
+          tickIntervalMs: 0,
+          basePower: 26,
+          scalingStat: 'int',
+          scalingRatio: 2.4,
+          shieldRatio: 0,
+          reflectPercent: 0,
+          healRatio: 0.4,
+          vfxColor: '#7e22ce',
+        },
+        {
+          id: 'nevoa-maldicao',
+          name: 'Névoa de Maldição',
+          classId: 'ocultista',
+          element: 'shadow',
+          targetMode: 'ground_aoe',
+          description: 'Área de Sombra sem basePower que aplica maldição contínua.',
+          manaCost: 16,
+          castTimeMs: 0,
+          cooldownMs: 4000,
+          range: 10,
+          radius: 3.5,
+          durationMs: 3000,
+          tickIntervalMs: 1000,
+          basePower: 0,
+          scalingStat: 'int',
+          scalingRatio: 2.0,
+          shieldRatio: 0,
+          reflectPercent: 0,
+          healRatio: 0,
+          appliesStatus: { id: 'cursed', durationMs: 4000, chance: 1.0 },
+          vfxColor: '#6b21a8',
+        },
+        {
+          id: 'detonacao-sombria',
+          name: 'Detonação Sombria',
+          classId: 'ocultista',
+          element: 'shadow',
+          targetMode: 'single_target',
+          description: 'Consome maldição para causar explosão arcana.',
+          manaCost: 18,
+          castTimeMs: 0,
+          cooldownMs: 2000,
+          range: 10,
+          radius: 0,
+          durationMs: 0,
+          tickIntervalMs: 0,
+          basePower: 28,
+          scalingStat: 'int',
+          scalingRatio: 2.6,
+          shieldRatio: 0,
+          reflectPercent: 0,
+          healRatio: 0,
+          elementalCombo: {
+            requiresStatus: 'cursed',
+            comboName: 'Detonação Arcana',
+            bonusDamageMultiplier: 1.6,
+          },
+          vfxColor: '#a855f7',
         },
       ],
     },
@@ -1106,5 +1303,175 @@ test('11. Cooldown prevents premature recast, onBlock Seal procs, and player KO 
     respawnedInSafeZone,
     'After KO timer expires, player must respawn in safe zone (patio-lanternas) with full vitals',
   );
+});
+
+test('12. Ocultista curse/DoT ticks Shadow damage, Shadow drain heals caster, and ground_aoe curse zone + combo work', () => {
+  const content = createTestContent();
+  const engine = new GameEngine(content, {
+    seed: 101,
+    startingMapId: 'arena-musgo',
+    startingClassId: 'ocultista',
+  });
+
+  const bossInitial = engine.getSnapshot().entities.find((e) => e.kind === 'monster')!;
+  assert.ok(bossInitial, 'Boss must exist');
+
+  // 1. Cast Névoa de Maldição (ground_aoe with basePower: 0, scalingRatio: 2.0, applies cursed)
+  engine.sendCommand({
+    type: 'cast_spell',
+    spellId: 'nevoa-maldicao',
+    targetPos: bossInitial.position,
+  });
+  const afterZoneCast = engine.step(50);
+  assert.ok(
+    afterZoneCast.groundZones.some((z) => z.spellId === 'nevoa-maldicao' && z.element === 'shadow'),
+    'Curse ground_aoe zone must exist with shadow element',
+  );
+  const bossCursed = afterZoneCast.entities.find((e) => e.id === bossInitial.id)!;
+  assert.ok(
+    bossCursed.statuses.some((s) => s.id === 'cursed'),
+    'Curse ground_aoe with basePower: 0 must apply cursed status to monsters in area',
+  );
+
+  // 2. Step 1000ms to observe Shadow DoT tick event from cursed status
+  const afterDot = engine.step(1000);
+  const shadowDotEv = afterDot.events.find(
+    (e) => e.type === 'damage' && e.targetId === bossInitial.id && e.element === 'shadow',
+  );
+  assert.ok(shadowDotEv, 'Cursed status must deal Shadow DoT damage on 1000ms interval');
+
+  // 3. Let boss hit player once or tank a hit so player HP < maxHp, then test Sifão de Essência life drain
+  const afterBossHit = engine.step(1800);
+  const pBeforeDrain = getPlayer(afterBossHit);
+  const mobBeforeDrain = afterBossHit.entities.find((e) => e.id === bossInitial.id)!;
+  assert.ok(mobBeforeDrain && mobBeforeDrain.hp > 0);
+
+  engine.sendCommand({
+    type: 'cast_spell',
+    spellId: 'sifao-essencia',
+    targetEntityId: mobBeforeDrain.id,
+  });
+  const afterDrain = engine.step(50);
+  const drainDamageEv = afterDrain.events.find(
+    (e) => e.type === 'damage' && e.targetId === mobBeforeDrain.id && e.element === 'shadow',
+  );
+  const drainHealEv = afterDrain.events.find(
+    (e): e is Extract<typeof e, { type: 'heal' }> =>
+      e.type === 'heal' && e.targetId === pBeforeDrain.id,
+  );
+  assert.ok(drainDamageEv, 'Sifão de Essência must deal Shadow damage');
+  assert.ok(drainHealEv && drainHealEv.amount > 0, 'Sifão de Essência must heal caster via life-drain');
+
+  // 4. Apply Praga Sombria and detonate with Detonação Sombria
+  engine.sendCommand({
+    type: 'cast_spell',
+    spellId: 'praga-sombria',
+    targetEntityId: mobBeforeDrain.id,
+  });
+  engine.step(50);
+  engine.sendCommand({
+    type: 'cast_spell',
+    spellId: 'detonacao-sombria',
+    targetEntityId: mobBeforeDrain.id,
+  });
+  const afterCombo = engine.step(50);
+  const comboEv = afterCombo.events.find(
+    (e) => e.type === 'damage' && e.comboName === 'Detonação Arcana',
+  );
+  assert.ok(comboEv, 'Shadow combo on cursed target must trigger Detonação Arcana');
+});
+
+test('13. Taumaturgo direct heal (basePower > 0) and Santuário ground_aoe heal without hurting monsters & purify cursed', () => {
+  const content = createTestContent();
+  const engine = new GameEngine(content, {
+    seed: 102,
+    startingMapId: 'arena-musgo',
+    startingClassId: 'taumaturgo',
+  });
+
+  // Damage player slightly by letting boss attack, then move away and test healing + Santuário
+  let woundedSnap = engine.step(2000);
+  const bossBefore = woundedSnap.entities.find((e) => e.kind === 'monster')!;
+  const bossHpBefore = bossBefore.hp;
+  const pWounded = getPlayer(woundedSnap);
+  assert.ok(pWounded.hp < pWounded.maxHp, 'Player should take damage from boss before heal test');
+
+  // 1. Cast Bênção Restauradora (single_target with basePower > 0 and healRatio: 1.0)
+  // Pass monster targetEntityId just like HUD selectedTargetId does: must STILL heal player, NOT damage boss!
+  engine.sendCommand({
+    type: 'cast_spell',
+    spellId: 'bencao-restauradora',
+    targetEntityId: bossBefore.id,
+  });
+  const afterDirectHeal = engine.step(50);
+  const directHealEv = afterDirectHeal.events.find(
+    (e): e is Extract<typeof e, { type: 'heal' }> =>
+      e.type === 'heal' && e.targetId === pWounded.id,
+  );
+  const bossAfterDirect = afterDirectHeal.entities.find((e) => e.id === bossBefore.id)!;
+  assert.ok(directHealEv && directHealEv.amount > 0, 'Direct heal with basePower > 0 must heal player');
+  assert.equal(bossAfterDirect.hp, bossHpBefore, 'Direct heal must NOT damage selected monster');
+
+  // 2. Cast Santuário de Luz centered on player & boss position (basePower > 0, healRatio: 0.9, shieldRatio: 0)
+  const bossPos = bossAfterDirect.position;
+  engine.sendCommand({
+    type: 'cast_spell',
+    spellId: 'santuario-luz',
+    targetPos: getPlayer(afterDirectHeal).position,
+  });
+  const afterSantuario = engine.step(50);
+  const pInSantuario = getPlayer(afterSantuario);
+  const bossAfterSantuario = afterSantuario.entities.find((e) => e.id === bossBefore.id)!;
+
+  assert.ok(
+    afterSantuario.groundZones.some((z) => z.spellId === 'santuario-luz' && z.element === 'light'),
+    'Santuário de Luz must create persistent light ground zone',
+  );
+  assert.ok(
+    pInSantuario.statuses.some((s) => s.id === 'sanctuary'),
+    'Santuário de Luz must apply sanctuary status to player in zone',
+  );
+  assert.equal(
+    bossAfterSantuario.hp,
+    bossHpBefore,
+    `Santuário curativo must NOT damage monster at (${bossPos.x}, ${bossPos.y})`,
+  );
+
+  // 3. Step 1000ms for periodic Santuário heal pulse
+  const afterPulse = engine.step(1000);
+  const pulseHealEv = afterPulse.events.find(
+    (e): e is Extract<typeof e, { type: 'heal' }> =>
+      e.type === 'heal' && e.targetId === pWounded.id,
+  );
+  assert.ok(pulseHealEv && pulseHealEv.amount > 0, 'Santuário must pulse healing periodically');
+
+  // 4. Verify Sanctuary purifies cursed status when applied
+  const internalState = (engine as unknown as {
+    state: {
+      player: {
+        statuses: Array<{
+          id: string;
+          remainingMs: number;
+          tickAccumulatorMs: number;
+          potency: number;
+          sourceId: string;
+        }>;
+      };
+    };
+  }).state;
+  internalState.player.statuses = [
+    { id: 'cursed', remainingMs: 5000, tickAccumulatorMs: 0, potency: 10, sourceId: 'env' },
+  ];
+  // Wait for cooldown and cast Santuário again to verify curse purification
+  engine.step(6000);
+  engine.sendCommand({
+    type: 'cast_spell',
+    spellId: 'santuario-luz',
+    targetPos: getPlayer(engine.getSnapshot()).position,
+  });
+  const afterPurify = engine.step(50);
+  const pPurified = getPlayer(afterPurify);
+  assert.ok(!pPurified.statuses.some((s) => s.id === 'cursed'), 'Sanctuary must purify cursed status');
+  assert.ok(pPurified.statuses.some((s) => s.id === 'sanctuary'), 'Sanctuary status must be active after purifying');
 });
 

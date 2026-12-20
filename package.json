@@ -19,7 +19,11 @@
     "qa": "node tools/qa/run-qa.mjs",
     "qa:balance": "node tools/qa/balance-report.mjs",
     "qa:hygiene": "node tools/qa/check-hygiene.mjs",
-    "qa:jev": "node tools/qa/jev-review.mjs"
+    "qa:jev": "node tools/qa/jev-review.mjs",
+    "playtest": "npm run build:shared && npm run build:core && node tools/playtest/run-playtest.mjs",
+    "playtest:report": "npm run build:shared && npm run build:core && node tools/playtest/run-playtest.mjs --write-report",
+    "release:check": "npm run validate:content && npm run typecheck && npm test && npm run playtest && npm run qa:hygiene && npm run build:client",
+    "release:auto": "node tools/qa/auto-release.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",

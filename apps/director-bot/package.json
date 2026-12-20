@@ -9,7 +9,12 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start:bot": "node dist/bot.js",
     "cronos:once": "node dist/cronos-dispatcher.js --once",
+    "cronos:local": "node dist/cronos-dispatcher.js --once --local",
     "cronos:dry": "node dist/cronos-dispatcher.js --once --dry-run",
-    "test": "npm run build && node --test test/director-bot.test.ts"
+    "cronos:watch": "node dist/cronos-dispatcher.js --watch",
+    "errors:resolve": "node dist/error-queue-agent.js --once",
+    "errors:dry": "node dist/error-queue-agent.js --once --dry-run",
+    "review:once": "node dist/task-reviewer.js",
+    "test": "npm run build && node --test test/director-bot.test.ts test/error-queue-agent.test.ts test/gemini-agent.test.ts"
   }
 }

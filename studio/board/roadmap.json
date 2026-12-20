@@ -1,0 +1,94 @@
+{
+  "updatedAt": "2026-12-19T16:20:00.000Z",
+  "currentMilestone": "Milestone 2 — Expansão Jogável HD-2D, Novas Classes & Mundo Vivo",
+  "epics": [
+    {
+      "id": "EP-M2-A",
+      "milestone": "Milestone 2 — Expansão Jogável HD-2D, Novas Classes & Mundo Vivo",
+      "title": "Beleza HD-2D & Atmosfera Ragnarok",
+      "status": "active",
+      "approvedByDirector": true,
+      "goals": [
+        "Suavizar transição orbital de iluminação dia/noite em apps/client/src/renderer/day-night.ts sem saltos bruscos nas sombras",
+        "Refinar detalhes pixel-art (sombreamento e props florais/rúnicos) em apps/client/src/sprites/pixel-art-atlas.ts preservando NearestFilter",
+        "Melhorar contraste diurno/noturno e acabamento tátil estilo RO na HUD (apps/client/src/ui/hud.css e HudOverlay.tsx)"
+      ],
+      "departments": [
+        "art-tech",
+        "pixel-artist",
+        "ui-designer",
+        "ux-reviewer"
+      ],
+      "definitionOfDone": [
+        "typecheck e test passam sem erros",
+        "Transição dia/noite contínua em 0.20, 0.78 e wrap 1→0",
+        "Pixel art mantém NearestFilter e SRGBColorSpace"
+      ]
+    },
+    {
+      "id": "EP-M2-B",
+      "milestone": "Milestone 2 — Expansão Jogável HD-2D, Novas Classes & Mundo Vivo",
+      "title": "Elenco Completo: Ocultista & Taumaturgo",
+      "status": "active",
+      "approvedByDirector": true,
+      "goals": [
+        "Habilitar Ocultista e Taumaturgo em packages/content/classes.json e criar seus 8 feitiços balanceados em spells.json",
+        "Implementar suporte a maldições/DoT e Santuário curativo no packages/game-core via handoff de Soren para Kael",
+        "Adicionar SFX distintos de Sombra e Luz e variações musicais dia/noite em apps/client/src/audio/audio-manager.ts"
+      ],
+      "departments": [
+        "game-designer",
+        "core-engineer",
+        "audio-designer",
+        "ui-designer"
+      ],
+      "definitionOfDone": [
+        "validate:content passa com 0 erros e referências cruzadas íntegras",
+        "5 classes jogáveis disponíveis com 4 feitiços cada",
+        "Testes unitários cobrem novas mecânicas no game-core"
+      ]
+    },
+    {
+      "id": "EP-M2-C",
+      "milestone": "Milestone 2 — Expansão Jogável HD-2D, Novas Classes & Mundo Vivo",
+      "title": "Expansão de Mundo: Anel 2 (Bosque das Ruínas)",
+      "status": "active",
+      "approvedByDirector": true,
+      "goals": [
+        "Adicionar o mapa bosque_das_ruinas (Anel 2) em packages/content/maps.json conectado bidirecionalmente a prados_dente_de_leao",
+        "Garantir spawns seguros, obstáculos sem sobreposição e progressão de dificuldade",
+        "Preparar próximos monstros/Selos do Anel 2 em monsters.json e seals.json"
+      ],
+      "departments": [
+        "world-builder",
+        "game-designer",
+        "pixel-artist",
+        "audio-designer"
+      ],
+      "definitionOfDone": [
+        "validate:content passa com checagem geométrica limpa",
+        "Portal bidirecional validado no playtest 20 Hz"
+      ]
+    },
+    {
+      "id": "EP-M2-D",
+      "milestone": "Milestone 2 — Expansão Jogável HD-2D, Novas Classes & Mundo Vivo",
+      "title": "Playtest Headless Contínuo & Regressão QA",
+      "status": "active",
+      "approvedByDirector": true,
+      "goals": [
+        "Executar npm run playtest:report mantendo baseline.json e latest-report.md atualizados",
+        "Converter achados reais de bugs/hitbox/balanceamento em handoffs técnicos objetivos",
+        "Manter suíte de testes sem stubs ou placeholders"
+      ],
+      "departments": [
+        "playtester",
+        "qa-engineer"
+      ],
+      "definitionOfDone": [
+        "npm run playtest passa com 0 achados críticos",
+        "npm run qa verde em todos os gates"
+      ]
+    }
+  ]
+}

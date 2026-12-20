@@ -14,3 +14,20 @@
 - **O que deu certo:** Ajustes pontuais e limpos apenas em apps/client/src/ui/, com typecheck e vite build verdes na primeira execução.
 - **Ponto de atrito:** O tooltip dentro de .hud-spell-slot-wrap ficava atrás do painel Registro Arcano & Combate por causa do stacking context criado por transform/backdrop-filter sem z-index nos containers de quadrante, além do truncamento de nomes em PT-BR na placa do mapa e nos slots da hotbar.
 - **Lição aplicada:** Definir z-index explícito em todos os containers de quadrante da HUD, centralizar o tooltip no .hud-hotbar-stage acima da hotbar e dimensionar slots/títulos para textos completos em PT-BR sem ellipsis destrutivo.
+
+## 2026-12-20 — Execução local FIX-UI-9828A4
+- **O que deu certo:** Tarefa FIX-UI-9828A4 ([AutoFix] ollama interrompido em M2-06) — verificação concluída.
+
+Diagnóstico: o suposto "conflito na integração de apps/client/src/ui/hud.css" não existe no estado atual do repositório. Verifiquei:
+- apps/client/src/ui/hud.css (1756 linhas): sem marcadores de conflito (<<<<<<< / ======= / >>>>>>>); as únicas ocorrências de "=======" são as linhas decorativas do cabeçalho do arquivo.
+- apps/client/src/ui/HudOverlay.tsx e apps/client/src/storage/: também sem marcadores de conflito.
+- git diff: sem alterações não-commitadas pendentes — a worktree temporária (feporag-task-Emczwl) não deixou resíduo no checkout principal.
+
+Conclusão: a interrupção do ollama não deixou artefato corrompido; o arquivo está íntegro e consistente. Nenhuma edição foi necessária (nenhum arquivo alterado).
+
+Checks executados e todos passaram:
+- typecheck: PASSOU (todas as workspaces: game-core, shared, studio-core, studio-jev, client)
+- test: PASSOU (11/11 testes de game-core)
+- validate:content: PASSOU (conteúdo 100% válido)
+- **Ponto de atrito:** Execução por Ollama.
+- **Lição aplicada:** Verificações executadas: typecheck, test, validate:content.

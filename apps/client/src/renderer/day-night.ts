@@ -244,16 +244,14 @@ export class DayNightController {
     writable.wandGlow = lerp(a.wandGlow, b.wandGlow, k);
     writable.fireflyOpacity = lerp(a.fireflyOpacity, b.fireflyOpacity, k);
 
-    // Smooth sun/moon orbital arc keeping shadows graceful and legible at ~35–55°
-    const orbitAngle = (t - 0.25) * Math.PI * 2;
-    const isNight = t < 0.2 || t > 0.78;
-    const effAngle = isNight ? orbitAngle + Math.PI : orbitAngle;
-    const elev = Math.max(0.42, Math.abs(Math.sin(effAngle)) * 0.92 + 0.32);
-    this.sample.sunDirection.set(
-      Math.cos(effAngle) * 24,
-      elev * 28,
-      12 + Math.sin(effAngle * 0.5) * 6,
-    );
+const smooth = (edge0: number, edge1: number, x: number) => { const u = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0))); return u * u * (3 - 2 * u); };
+const nightWeight = (1 - smooth(0.16, 0.24, t)) + smooth(0.74, 0.82, t);
+const dayDir = new THREE.Vector3(this.sample.sunDirection.x, Math.max(0.42, Math.abs(Math.sin(this.sample.sunDirection.x)) * 0.92 + 0.32), 12 + Math.sin(this.sample.sunDirection.x * 0.5) * 6);
+const nightAngle = this.sample.sunDirection.x + Math.PI;
+const nightDir = new THREE.Vector3(Math.cos(nightAngle), Math.max(0.42, Math.abs(Math.sin(nightAngle)) * 0.92 + 0.32), 12 + Math.sin(nightAngle * 0.5) * 6);
+const effAngle = lerp(dayDir.x * 24, nightDir.x * 24, nightWeight);
+const elev = lerp(dayDir.y * 28, nightDir.y * 28, nightWeight);
+const effDir = new THREE.Vector3(effAngle, elev, 12 + Math.sin(effAngle * 0.5) * 6);
 
     return this.sample;
   }

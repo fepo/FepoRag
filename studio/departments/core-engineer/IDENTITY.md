@@ -18,3 +18,6 @@ Construir o coração lógico do **FepoRag** em `packages/game-core`: um motor a
 - [ ] Testes unitários cobrindo casos de borda (cancelamento de cast, morte, cooldown, combos)
 - [ ] Zero vazamento de estado mutável para fora do snapshot
 - [ ] `MEMORY.md` e `RETROSPECTIVES.md` atualizados
+
+## Regra Aprovada pelo Diretor (2026-12-19 — INB-031)
+- Sempre limpar tanto moveVector quanto moveTarget (e suprimir portais coincidentes com o spawn de chegada) em transições de mapa, além de inferir bounds centrados vs. origem (0,0) para compatibilidade garantida com pacotes de conteúdo desenvolvidos em paralelo.

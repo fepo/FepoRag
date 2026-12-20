@@ -12,7 +12,9 @@ export default defineConfig({
   build: {
     outDir: path.resolve(__dirname, 'dist/ui'),
     emptyOutDir: true,
-    target: 'es2022',
+    target: 'esnext',
+    // Evita o IPC de arquivo temporário (>1MB) do esbuild.transform no Windows durante vite:esbuild-transpile
+    minify: false,
     assetsInlineLimit: 100000000,
     cssCodeSplit: false,
   },
